@@ -1,0 +1,3618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Rival Street — Game Theory Tycoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Noto+Sans+Myanmar:wght@400;600;700&amp;family=Noto+Sans+TC:wght@500;700;900&amp;family=Noto+Sans+Thai:wght@400;600;700&amp;family=Nunito:wght@600;700;800;900&amp;display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+  --bg-sky: #8ad6ff;
+  --surface: rgba(255, 253, 248, 0.94);
+  --surface-solid: #fffdf8;
+  --surface-soft: #f2f5fb;
+  --ink: #1e293b;
+  --ink-muted: #5b6980;
+  --border: rgba(30, 41, 59, 0.12);
+  --hold: #16a34a;
+  --hold-dark: #15803d;
+  --hold-bg: #e7f9ed;
+  --slash: #ef4444;
+  --slash-dark: #b91c1c;
+  --slash-bg: #feecec;
+  --you: #2563eb;
+  --rival: #e11d48;
+  --gold: #f59e0b;
+  --gold-bg: #fff8e1;
+  --indigo: #4f46e5;
+  --indigo-dark: #3730a3;
+  --radius: 18px;
+  --radius-sm: 12px;
+  --shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.10);
+  --font: 'Nunito', 'Fredoka', 'Noto Sans TC', 'Noto Sans Thai', 'Noto Sans Myanmar', 'PingFang TC', 'Microsoft JhengHei', 'Thonburi', 'Myanmar Text', sans-serif;
+}
+
+body.theme-ramen {
+  --bg-sky: #18213a;
+  --surface: rgba(28, 35, 58, 0.92);
+  --surface-solid: #1f2842;
+  --surface-soft: #2a3556;
+  --ink: #f8fafc;
+  --ink-muted: #b6c2dc;
+  --border: rgba(248, 250, 252, 0.14);
+  --hold-bg: rgba(22, 163, 74, 0.22);
+  --slash-bg: rgba(239, 68, 68, 0.22);
+  --gold-bg: rgba(245, 158, 11, 0.20);
+  --you: #60a5fa;
+  --rival: #fb7185;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: var(--font);
+  background: var(--bg-sky);
+  color: var(--ink);
+  line-height: 1.38;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  color: inherit;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ===== 3D STAGE ===== */
+#scene-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, #6ec6ff 0%, #c8ecff 65%, #e9f7df 100%);
+  touch-action: pan-y;
+}
+
+body.theme-ramen #scene-wrap {
+  background: linear-gradient(180deg, #10172b 0%, #242f54 68%, #3c2f4f 100%);
+}
+
+#game-canvas, #fallback-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#world-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.world-badge {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  background: rgba(255, 255, 255, 0.94);
+  color: #1e293b;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  border: 2px solid transparent;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.world-badge.you { border-color: #2563eb; color: #1d4ed8; }
+.world-badge.rival { border-color: #e11d48; color: #be123c; }
+.world-badge.hold { background: #16a34a; color: #fff; border-color: #bbf7d0; }
+.world-badge.slash { background: #ef4444; color: #fff; border-color: #fecaca; }
+.world-badge.adapt {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  color: #fff;
+  border-color: #ddd6fe;
+  font-size: 10px;
+}
+
+.float-pop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 20px;
+  font-weight: 900;
+  text-shadow: 0 2px 0 rgba(255,255,255,0.95), 0 4px 10px rgba(0,0,0,0.28);
+  pointer-events: none;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+.float-pop.pos { color: #15803d; }
+.float-pop.neg { color: #dc2626; }
+body.theme-ramen .float-pop {
+  text-shadow: 0 2px 0 rgba(15,23,42,0.92), 0 4px 12px rgba(0,0,0,0.45);
+}
+body.theme-ramen .float-pop.pos { color: #4ade80; }
+body.theme-ramen .float-pop.neg { color: #fb7185; }
+
+#offline-chip {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ===== MOBILE MODE LAYOUT ===== */
+body.mode-mobile #scene-wrap {
+  bottom: auto;
+  height: 37dvh;
+  min-height: 210px;
+  max-height: 320px;
+}
+
+body.mode-mobile #top-bar {
+  top: max(8px, env(safe-area-inset-top));
+  left: 6px;
+  right: 6px;
+  gap: 4px;
+}
+body.mode-mobile #hud-shop-pill {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.mode-mobile .lang-select {
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body.mode-mobile .top-group {
+  gap: 4px;
+  min-width: 0;
+}
+@media (max-width: 400px) {
+  body.mode-mobile #hud-shop-pill { display: none; }
+}
+
+body.mode-mobile #hud-container {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: clamp(210px, 37dvh, 320px);
+  bottom: 0;
+  z-index: 14;
+  background: var(--surface-solid);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -8px 26px rgba(15, 23, 42, 0.16);
+  padding: 10px 12px calc(92px + env(safe-area-inset-bottom)) 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border-top: 2px solid var(--border);
+}
+
+body.mode-mobile #action-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 18;
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  padding: 9px 12px max(11px, env(safe-area-inset-bottom)) 12px;
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.12);
+}
+
+body.mode-mobile .card {
+  box-shadow: none;
+  border: 1.5px solid var(--border);
+  padding: 10px 11px;
+  background: var(--surface-soft);
+}
+
+body.mode-mobile .pc-only {
+  display: none !important;
+}
+
+/* ===== PC MODE LAYOUT ===== */
+body.mode-pc #scene-wrap {
+  inset: 0;
+}
+
+body.mode-pc #top-bar {
+  top: 12px;
+  left: 16px;
+  right: 16px;
+}
+
+body.mode-pc #hud-container {
+  display: contents;
+}
+
+body.mode-pc #panel-status {
+  position: fixed;
+  left: 16px;
+  top: 66px;
+  width: clamp(248px, 23vw, 294px);
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body.mode-pc #panel-play {
+  position: fixed;
+  right: 16px;
+  top: 66px;
+  width: clamp(292px, 27vw, 354px);
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body.mode-pc #action-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(430px, calc(100vw - 600px));
+  min-width: 280px;
+  z-index: 16;
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  padding: 10px 12px;
+  border-radius: 20px;
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+/* ===== TOP BAR ===== */
+#top-bar {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  flex-wrap: nowrap;
+}
+
+.hud-pill {
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.hud-pill.accent {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: #fff;
+  border-color: rgba(255,255,255,0.28);
+}
+
+.icon-btn {
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.12s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.lang-select {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 8px;
+  height: 34px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--surface);
+  backdrop-filter: blur(12px);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 13px;
+  box-shadow: var(--shadow);
+}
+
+.card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.card-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+}
+
+.card-sub {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+/* ===== LEVEL / XP BAR ===== */
+.xp-track {
+  width: 100%;
+  height: 8px;
+  background: rgba(148, 163, 184, 0.26);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 5px;
+}
+
+.xp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  border-radius: 999px;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ===== PROFIT RACE ===== */
+.profit-numbers {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+
+.profit-box {
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.profit-box.you {
+  background: rgba(37, 99, 235, 0.10);
+  border: 1.5px solid rgba(37, 99, 235, 0.26);
+}
+
+.profit-box.rival {
+  background: rgba(225, 29, 72, 0.10);
+  border: 1.5px solid rgba(225, 29, 72, 0.26);
+  text-align: right;
+}
+
+.profit-lbl {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.profit-val {
+  font-size: 18px;
+  font-weight: 900;
+  font-family: 'Fredoka', var(--font);
+}
+
+.profit-box.you .profit-val { color: var(--you); }
+.profit-box.rival .profit-val { color: var(--rival); }
+
+.vs-pill {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--ink-muted);
+}
+
+.race-bar {
+  display: flex;
+  height: 9px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.28);
+}
+
+.race-you {
+  background: linear-gradient(90deg, #3b82f6, #2563eb);
+  transition: width 0.35s ease;
+}
+
+.race-rival {
+  background: linear-gradient(90deg, #f43f5e, #e11d48);
+  transition: width 0.35s ease;
+}
+
+.status-mini {
+  font-size: 11px;
+  font-weight: 800;
+  margin-top: 5px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* ===== MECHANIC BARS (LOYALTY / EVENT / ADAPT) ===== */
+.mech-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.event-banner {
+  border-radius: 11px;
+  padding: 6px 9px;
+  background: var(--gold-bg);
+  border: 1.5px solid rgba(245, 158, 11, 0.42);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.meter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.meter-track {
+  width: 100%;
+  height: 7px;
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.meter-fill.loyalty { background: linear-gradient(90deg, #10b981, #34d399); height: 100%; transition: width 0.35s ease; }
+.meter-fill.adapt { background: linear-gradient(90deg, #6366f1, #ec4899); height: 100%; transition: width 0.35s ease; }
+
+/* ===== HISTORY DOTS ===== */
+.history-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.hist-pair {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.14);
+}
+
+.hist-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.hist-dot.c { background: #16a34a; }
+.hist-dot.d { background: #ef4444; }
+.hist-day-num { font-size: 8px; font-weight: 800; color: var(--ink-muted); line-height: 1; }
+
+/* ===== PAYOFF MATRIX ===== */
+.matrix-wrap {
+  width: 100%;
+}
+
+.matrix-legend {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.dot-you { color: var(--you); }
+.dot-rival { color: var(--rival); }
+
+.matrix-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 5px;
+  table-layout: fixed;
+}
+
+.matrix-table th {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  padding: 4px 3px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.matrix-table th.row-hdr {
+  width: 28%;
+  text-align: left;
+  padding-left: 4px;
+}
+
+.matrix-table th.corner {
+  width: 28%;
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+
+.mini-badge {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  margin-left: 3px;
+  vertical-align: middle;
+}
+
+.mini-badge.ne {
+  background: #f59e0b;
+  color: #fff;
+}
+
+.mini-badge.dom {
+  background: #6366f1;
+  color: #fff;
+}
+
+.m-cell {
+  position: relative;
+  border-radius: 12px;
+  padding: 8px 4px 7px;
+  text-align: center;
+  background: var(--surface-solid);
+  border: 2px solid var(--border);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+  cursor: pointer;
+}
+
+body.mode-mobile .card .m-cell {
+  padding: 7px 3px 6px;
+}
+
+.m-cell:hover {
+  transform: translateY(-1px);
+  border-color: rgba(79, 70, 229, 0.55);
+}
+
+.m-cell.is-ne {
+  border-color: #f59e0b;
+  background: var(--gold-bg);
+}
+
+.m-cell.is-active {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.30), 0 6px 14px rgba(37, 99, 235, 0.20);
+  transform: scale(1.04);
+  z-index: 2;
+}
+
+.m-cell .ne-corner {
+  position: absolute;
+  top: -7px;
+  right: 4px;
+  font-size: 8.5px;
+  font-weight: 900;
+  background: #f59e0b;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 999px;
+  box-shadow: 0 2px 5px rgba(245, 158, 11, 0.4);
+}
+
+.m-payoff {
+  font-family: 'Fredoka', var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.m-p { color: var(--you); }
+.m-sep { color: var(--ink-muted); font-size: 11px; }
+.m-r { color: var(--rival); }
+
+.commentary-box {
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(79, 70, 229, 0.08);
+  border: 1.5px solid rgba(79, 70, 229, 0.22);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.42;
+}
+
+.commentary-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+/* ===== ACTION BUTTONS ===== */
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.act-btn {
+  border-radius: 14px;
+  padding: 11px 10px 10px;
+  font-weight: 900;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  transition: transform 0.09s ease, box-shadow 0.09s ease, filter 0.15s ease;
+}
+
+.act-btn.hold {
+  background: linear-gradient(180deg, #22c55e, #16a34a);
+  box-shadow: 0 4px 0 var(--hold-dark);
+}
+
+.act-btn.slash {
+  background: linear-gradient(180deg, #f87171, #ef4444);
+  box-shadow: 0 4px 0 var(--slash-dark);
+}
+
+.act-btn.next {
+  grid-column: 1 / -1;
+  background: linear-gradient(180deg, #6366f1, #4f46e5);
+  box-shadow: 0 4px 0 var(--indigo-dark);
+  padding: 13px 12px;
+  font-size: 15px;
+}
+
+.act-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.act-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.25);
+}
+
+.act-main {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.act-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.key-hint {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: center;
+  margin-top: 6px;
+}
+
+/* ===== START SCREEN & MODALS ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+#start-screen {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.14), rgba(15, 23, 42, 0.34));
+  backdrop-filter: blur(2.5px);
+}
+
+.modal-card {
+  background: var(--surface-solid);
+  color: var(--ink);
+  width: 100%;
+  max-width: 520px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-radius: 24px;
+  border: 2.5px solid var(--border);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  padding: 18px 18px 20px;
+}
+
+.lang-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.lang-pill {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  transition: all 0.15s ease;
+}
+
+.lang-pill.active {
+  background: #4f46e5;
+  color: #fff;
+  border-color: #4f46e5;
+}
+
+.hero-header {
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.hero-title {
+  margin: 0;
+  font-family: 'Fredoka', var(--font);
+  font-size: clamp(25px, 6vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  background: linear-gradient(135deg, #2563eb, #7c3aed, #e11d48);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-sub {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.hero-tagline {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin: 5px 0 8px;
+  font-weight: 700;
+}
+
+.level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--gold-bg);
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--ink-muted);
+  margin: 12px 0 6px;
+}
+
+.device-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.choice-card {
+  background: var(--surface-soft);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 9px 10px;
+  text-align: left;
+  transition: all 0.14s ease;
+  position: relative;
+}
+
+.choice-card.active {
+  background: rgba(79, 70, 229, 0.10);
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.18);
+}
+
+.choice-card.locked {
+  opacity: 0.62;
+  filter: grayscale(0.3);
+}
+
+.choice-card.center {
+  text-align: center;
+}
+
+.choice-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.choice-card.center .choice-title {
+  justify-content: center;
+}
+
+.choice-sub {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  font-weight: 700;
+  margin-top: 2px;
+  line-height: 1.3;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tag-pill {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+  margin-top: 3px;
+}
+
+body.theme-ramen .tag-pill {
+  background: rgba(129, 140, 248, 0.25);
+  color: #c7d2fe;
+}
+
+.lock-badge {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-size: 9.5px;
+  font-weight: 900;
+  background: rgba(15, 23, 42, 0.78);
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.rival-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.weeks-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.start-btn {
+  width: 100%;
+  margin-top: 14px;
+  padding: 13px;
+  border-radius: 16px;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff;
+  background: linear-gradient(180deg, #22c55e, #16a34a);
+  box-shadow: 0 5px 0 #15803d;
+  letter-spacing: 0.4px;
+}
+
+.start-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #15803d;
+}
+
+.util-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.soft-btn {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.soft-btn.primary {
+  background: #4f46e5;
+  color: #fff;
+  border-color: #4f46e5;
+}
+
+/* ===== RESULTS / QUIZ ===== */
+.winner-banner {
+  text-align: center;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--gold-bg);
+  border: 2px solid rgba(245, 158, 11, 0.45);
+  margin-bottom: 12px;
+}
+
+.winner-title {
+  font-family: 'Fredoka', var(--font);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin: 10px 0;
+}
+
+.stat-tile {
+  background: var(--surface-soft);
+  border-radius: 12px;
+  padding: 8px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+
+.stat-num {
+  font-size: 18px;
+  font-weight: 900;
+  font-family: 'Fredoka', var(--font);
+}
+
+.stat-lbl {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  font-weight: 800;
+}
+
+.xp-box {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1.5px solid rgba(245, 158, 11, 0.35);
+  border-radius: 14px;
+  padding: 9px 11px;
+  margin: 10px 0;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.xp-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+
+.levelup-pill {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #4f46e5, #ec4899);
+  color: #fff;
+  font-weight: 900;
+  font-size: 12.5px;
+  text-align: center;
+  animation: popIn 0.35s ease;
+}
+
+@keyframes popIn {
+  from { transform: scale(0.86); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.quiz-card {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 10px;
+  margin-top: 8px;
+}
+
+.quiz-q {
+  font-size: 12.5px;
+  font-weight: 800;
+  margin-bottom: 7px;
+  line-height: 1.4;
+}
+
+.quiz-opt {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin-top: 5px;
+  border-radius: 10px;
+  background: var(--surface-solid);
+  border: 1.5px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  transition: all 0.14s ease;
+}
+
+.quiz-opt.correct {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+}
+
+.quiz-opt.wrong {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #7f1d1d;
+}
+
+.quiz-fb {
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(79, 70, 229, 0.08);
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.guide-item {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  padding: 9px 11px;
+}
+
+.guide-item h4 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #4f46e5;
+}
+
+body.theme-ramen .guide-item h4 { color: #a5b4fc; }
+
+.guide-item p {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.42;
+}
+
+#toast {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  max-width: 90vw;
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .hud-pill { font-size: 11px; padding: 5px 8px; }
+  .icon-btn { height: 31px; min-width: 31px; padding: 0 7px; font-size: 11px; }
+  .lang-select { height: 31px; font-size: 10.5px; padding: 3px 6px; }
+  .m-payoff { font-size: 13px; }
+  .profit-val { font-size: 16px; }
+}
+</style>
+</head>
+<body class="mode-pc">
+
+<!-- 3D / FALLBACK STAGE -->
+<div id="scene-wrap">
+  <canvas id="game-canvas"></canvas>
+  <canvas id="fallback-canvas" class="hidden"></canvas>
+  <div id="world-labels">
+    <div id="world-badge-you" class="world-badge you">YOU</div>
+    <div id="world-badge-rival" class="world-badge rival">RIVAL</div>
+    <div id="world-badge-adapt" class="world-badge adapt hidden">AI 0%</div>
+    <div id="pop-you" class="float-pop hidden"></div>
+    <div id="pop-rival" class="float-pop hidden"></div>
+  </div>
+  <div id="offline-chip" class="hidden"></div>
+</div>
+
+<!-- GAME HUD -->
+<div id="game-ui" class="hidden">
+  <div id="top-bar">
+    <div class="top-group">
+      <div class="hud-pill accent" id="hud-day">Day 1/5</div>
+      <div class="hud-pill" id="hud-shop-pill">🧋 Boba</div>
+    </div>
+    <div class="top-group">
+      <select id="hud-lang" class="lang-select" aria-label="Language"></select>
+      <button id="btn-device-toggle" class="icon-btn" title="Switch Device">💻</button>
+      <button id="btn-guide-hud" class="icon-btn" title="Guide">📖</button>
+      <button id="btn-sound-hud" class="icon-btn" title="Sound">🔊</button>
+      <button id="btn-menu" class="icon-btn" title="Menu">☰</button>
+    </div>
+  </div>
+
+  <div id="hud-container">
+    <!-- STATUS PANEL -->
+    <div id="panel-status">
+      <div class="card">
+        <div class="card-title-row">
+          <span class="card-title" id="hud-level-badge">Lv. 1</span>
+          <span class="card-sub" id="hud-xp-text">0 / 150 XP</span>
+        </div>
+        <div class="xp-track"><div class="xp-fill" id="hud-xp-fill" style="width:0%"></div></div>
+        <div class="card-title-row" style="margin-top:8px; margin-bottom:2px;">
+          <span class="card-title" id="lbl-profit-race">Total Profit</span>
+          <span class="card-sub" id="hud-rival-name">Kind Neighbor</span>
+        </div>
+        <div class="profit-numbers">
+          <div class="profit-box you">
+            <span class="profit-lbl" id="lbl-pbox-you">You</span>
+            <span class="profit-val" id="hud-p-total">$0</span>
+          </div>
+          <span class="vs-pill">VS</span>
+          <div class="profit-box rival">
+            <span class="profit-lbl" id="lbl-pbox-rival">Rival</span>
+            <span class="profit-val" id="hud-r-total">$0</span>
+          </div>
+        </div>
+        <div class="race-bar">
+          <div class="race-you" id="race-you" style="width:50%"></div>
+          <div class="race-rival" id="race-rival" style="width:50%"></div>
+        </div>
+        <div class="status-mini" id="hud-lead-text">Dead heat!</div>
+
+        <div class="mech-strip">
+          <div id="event-banner" class="event-banner hidden"></div>
+          <div id="loyalty-box" class="hidden">
+            <div class="meter-row">
+              <span id="lbl-loyalty">Loyalty</span>
+              <span id="loyalty-text">0/30 (+$0)</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill loyalty" id="loyalty-fill" style="width:0%"></div></div>
+            <div class="card-sub" id="rival-loyalty-text" style="margin-top:2px;"></div>
+          </div>
+          <div id="adapt-box" class="hidden">
+            <div class="meter-row">
+              <span id="lbl-adapt">AI Read</span>
+              <span id="adapt-pct">0%</span>
+            </div>
+            <div class="meter-track"><div class="meter-fill adapt" id="adapt-fill" style="width:0%"></div></div>
+            <div class="card-sub" id="lbl-adapt-hint" style="margin-top:2px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row" style="margin-bottom:2px;">
+          <span class="card-title" id="lbl-history">History</span>
+          <span class="card-sub">
+            <span style="color:#16a34a;">●</span> <span id="hist-leg-c">Hold</span> &nbsp;
+            <span style="color:#ef4444;">●</span> <span id="hist-leg-d">Slash</span>
+          </span>
+        </div>
+        <div class="history-grid" id="history-grid"></div>
+      </div>
+    </div>
+
+    <!-- MATRIX & COMMENTARY PANEL -->
+    <div id="panel-play">
+      <div class="card matrix-wrap">
+        <div class="card-title-row">
+          <span class="card-title" id="lbl-matrix-title">Live Payoff Matrix</span>
+          <span class="mini-badge ne" id="ne-legend-pill">NE</span>
+        </div>
+        <div class="card-sub" id="lbl-matrix-sub" style="margin-bottom:5px;">Profit for today</div>
+        <div class="matrix-legend">
+          <span><span class="dot-you">●</span> <span id="leg-you">You</span></span>
+          <span><span class="dot-rival">●</span> <span id="leg-rival">Rival</span></span>
+          <span id="leg-ne-tip" style="color:#d97706;"></span>
+        </div>
+        <table class="matrix-table">
+          <thead>
+            <tr>
+              <th class="corner" id="m-corner">You \ Rival</th>
+              <th id="m-col-0">Hold</th>
+              <th id="m-col-1">Slash</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th class="row-hdr" id="m-row-0">Hold</th>
+              <td class="m-cell" id="cell-0-0" data-r="0" data-c="0"></td>
+              <td class="m-cell" id="cell-0-1" data-r="0" data-c="1"></td>
+            </tr>
+            <tr>
+              <th class="row-hdr" id="m-row-1">Slash</th>
+              <td class="m-cell" id="cell-1-0" data-r="1" data-c="0"></td>
+              <td class="m-cell" id="cell-1-1" data-r="1" data-c="1"></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="commentary-box" id="commentary-box">
+          <span id="commentary-main"></span>
+          <span class="commentary-note" id="commentary-note"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTION BAR -->
+  <div id="action-bar">
+    <div class="action-row" id="choose-btns">
+      <button class="act-btn hold" id="btn-hold">
+        <span class="act-main" id="txt-hold-main">🤝 Hold Price</span>
+        <span class="act-sub" id="txt-hold-sub">Cooperate</span>
+      </button>
+      <button class="act-btn slash" id="btn-slash">
+        <span class="act-main" id="txt-slash-main">⚔️ Slash Price</span>
+        <span class="act-sub" id="txt-slash-sub">Undercut</span>
+      </button>
+    </div>
+    <div class="action-row hidden" id="next-btns">
+      <button class="act-btn next" id="btn-next">Next Day →</button>
+    </div>
+    <div class="key-hint pc-only" id="txt-key-hint">Keys: [1] Hold • [2] Slash • [Space] Next</div>
+  </div>
+</div>
+
+<!-- START SCREEN -->
+<div id="start-screen" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="lang-row" id="start-lang-row"></div>
+    <div class="hero-header">
+      <h1 class="hero-title" id="start-title">Rival Street</h1>
+      <div class="hero-sub" id="start-subtitle">Game Theory Tycoon</div>
+      <div class="hero-tagline" id="start-tagline"></div>
+      <div class="level-chip">
+        <span id="start-lv">Lv. 1</span>
+        <span style="opacity:0.45;">•</span>
+        <span id="start-xp">0 / 150 XP</span>
+      </div>
+    </div>
+
+    <div class="section-label" id="lbl-device">Choose Your Device</div>
+    <div class="device-grid">
+      <button class="choice-card center" id="dev-mobile">
+        <div class="choice-title">📱 <span id="lbl-dev-mobile">Mobile Phone</span></div>
+        <div class="choice-sub" id="lbl-dev-mobile-hint">Portrait • Touch</div>
+      </button>
+      <button class="choice-card center" id="dev-pc">
+        <div class="choice-title">💻 <span id="lbl-dev-pc">PC / Desktop</span></div>
+        <div class="choice-sub" id="lbl-dev-pc-hint">Widescreen • Keys</div>
+      </button>
+    </div>
+
+    <div class="section-label" id="lbl-shop">Choose Shop Theme</div>
+    <div class="shop-grid" id="start-shop-grid"></div>
+
+    <div class="section-label" id="lbl-rival">Choose Rival AI</div>
+    <div class="mode-tabs">
+      <button class="choice-card center" id="tab-standard">
+        <div class="choice-title">📅 <span id="lbl-mode-std">5-Day Season</span></div>
+      </button>
+      <button class="choice-card center" id="tab-master">
+        <div class="choice-title">🧠 <span id="lbl-mode-master">Master Mode</span></div>
+        <span class="lock-badge hidden" id="master-lock-badge">🔒 Lv. 4</span>
+      </button>
+    </div>
+
+    <div class="rival-grid" id="start-rival-grid"></div>
+    <div id="master-weeks-wrap" class="hidden">
+      <div class="section-label" id="lbl-weeks">Match Length</div>
+      <div class="weeks-row" id="weeks-row"></div>
+    </div>
+
+    <button class="start-btn" id="btn-start">START GAME</button>
+
+    <div class="util-row">
+      <button class="soft-btn" id="btn-guide-start">📖 <span id="txt-guide-start">Guide</span></button>
+      <button class="soft-btn" id="btn-sound-start"><span id="ico-sound-start">🔊</span> <span id="txt-sound-start">Sound On</span></button>
+      <button class="soft-btn" id="btn-reset-xp">↺ <span id="txt-reset-start">Reset XP</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- WEEKLY CHECKPOINT MODAL -->
+<div id="week-modal" class="modal-backdrop hidden">
+  <div class="modal-card" style="max-width:410px; text-align:center;">
+    <div style="font-size:38px;">📊</div>
+    <h2 id="wk-title" style="margin:6px 0 8px; font-family:'Fredoka',var(--font);">Week 1 Complete!</h2>
+    <div id="wk-summary" style="font-size:14px; font-weight:800; margin-bottom:6px;"></div>
+    <div id="wk-total" style="font-size:13px; color:var(--ink-muted); font-weight:800; margin-bottom:10px;"></div>
+    <div id="wk-adapt" class="event-banner" style="margin-bottom:14px;"></div>
+    <button class="start-btn" id="btn-next-week" style="margin-top:4px;">Start Week 2</button>
+  </div>
+</div>
+
+<!-- RESULTS & STRATEGY CHECK MODAL -->
+<div id="results-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="winner-banner">
+      <div id="res-emoji" style="font-size:36px;">🏆</div>
+      <div id="res-sub" style="font-size:11.5px; font-weight:800; color:var(--ink-muted);"></div>
+      <div id="res-winner" class="winner-title">You Win!</div>
+      <div id="res-scores" style="font-size:15px; font-weight:900; margin-top:4px;"></div>
+    </div>
+
+    <div id="res-insight-box" class="event-banner hidden" style="margin-bottom:10px;"></div>
+    <div id="res-takeaway" style="font-size:12px; font-weight:700; color:var(--ink-muted); margin-bottom:8px;"></div>
+
+    <div class="stats-grid" id="res-stats"></div>
+
+    <div class="xp-box" id="res-xp-box"></div>
+    <div id="res-levelup" class="levelup-pill hidden"></div>
+
+    <div style="margin-top:12px;">
+      <div class="card-title" id="quiz-title">Strategy Check</div>
+      <div class="card-sub" id="quiz-sub"></div>
+      <div id="quiz-list"></div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px;">
+      <button class="soft-btn primary" id="btn-play-again" style="padding:11px; border-radius:14px; font-size:13px;">Play Again</button>
+      <button class="soft-btn" id="btn-back-menu" style="padding:11px; border-radius:14px; font-size:13px;">Pick Shop / Mode</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME THEORY GUIDE MODAL -->
+<div id="guide-modal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="card-title-row">
+      <h3 id="guide-title" style="margin:0; font-family:'Fredoka',var(--font); font-size:19px;">Game Theory Cheat Sheet</h3>
+      <button class="soft-btn" id="btn-guide-close">Close</button>
+    </div>
+    <div class="guide-list" id="guide-list"></div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  const I18N = {"en":{"langName":"English","title":"Rival Street","subtitle":"Game Theory Tycoon","tagline":"Run your 3D voxel shop, outsmart rivals, and master Game Theory.","deviceLabel":"Choose Your Device","deviceMobile":"Mobile Phone","deviceMobileHint":"Portrait • Touch","devicePC":"PC / Desktop","devicePCHint":"Widescreen • Keys","shopLabel":"Choose Shop Theme","rivalLabel":"Choose Rival AI","modeStandard":"5-Day Season","modeMaster":"Master Mode (Adaptive AI)","weeksLabel":"Match Length","weekUnit":"{n} Wk","weeksUnit":"{n} Wks","daysCount":"({d} Days)","startBtn":"START GAME","continueBtn":"CONTINUE","menuBtn":"Menu","guideBtn":"Guide","soundOn":"Sound On","soundOff":"Sound Off","resetBtn":"Reset XP","resetConfirm":"Reset all level, XP, and unlock progress back to Lv. 1?","levelBadge":"Lv. {lv}","xpProgress":"{xp} / {next} XP","xpMax":"{xp} XP (MAX)","unlockAt":"Unlock Lv. {lv}","unlockMasterHint":"Reach Lv. 4 ({next} XP) by playing & passing Strategy Checks to unlock the Adaptive AI!","unlockShopHint":"Earn {need} more XP to unlock {shop}!","locked":"Locked","dayLabel":"Day {d}/{total}","weekLabel":"Week {w}/{total}","you":"You","rival":"Rival","holdPrice":"Hold Price","slashPrice":"Slash Price","holdSub":"Cooperate","slashSub":"Undercut","nextDay":"Next Day","seeResults":"See Results","matrixTitle":"Live Payoff Matrix","matrixSub":"Profit for today (Blue = You, Red = Rival)","matrixRivalCol":"Rival Choice","matrixYouRow":"Your Choice","neBadge":"NE","domBadge":"DOM","neTip":"Nash Equilibrium: Neither shop gains by switching alone.","domTip":"Dominant Strategy: Always pays higher regardless of rival.","cellCC":"Mutual Hold: Both protect margins and share customers calmly.","cellCD":"You Held, Rival Slashed: Rival steals bargain hunters!","cellDC":"You Slashed, Rival Held: You steal most traffic this round!","cellDD":"Price War: Crowd packs both shops, but thin margins hurt both!","choosingPrompt":"Make today's pricing decision! Watch the matrix before clicking.","outcomeCC":"Mutual Hold! You {p}, Rival {r}. Healthy margins for both.","outcomeCD":"Undercut! Rival slashed while you held. You {p}, Rival {r}.","outcomeDC":"Got 'em! You slashed while rival held. You {p}, Rival {r}.","outcomeDD":"Price War! Both slashed. You {p}, Rival {r}.","neHitNote":"You landed on a Nash Equilibrium — neither side would regret staying put given the other's move.","pdTrapNote":"Notice the Prisoner's Dilemma: Mutual Hold beats Price War, yet fear drives both sides to slash!","stagNote":"Coordination game! Both (Hold, Hold) and (Slash, Slash) are Nash Equilibria — trust unlocks the jackpot.","loyaltyShiftedNote":"Reputation shifted the math! Your loyal regulars now reward Hold Price more than undercutting.","asymmetricNote":"Asymmetric costs! Price wars drain your margins harder than your rival's.","lossNote":"Negative margin! Cutting prices during this event actually loses money per cup/bowl.","keyHintPC":"Keys: [1] Hold • [2] Slash • [Space] Next","loyaltyLabel":"Loyalty","loyaltyBonus":"Hold Bonus: +${b}","rivalLoyaltyBonus":"Rival +${b}","eventLabel":"Tonight","historyLabel":"History","adaptLabel":"AI Read","adaptHint":"How well the AI predicts your habits","profitRace":"Total Profit","leading":"You lead by +${diff}","trailing":"Rival leads by +${diff}","tied":"Dead heat!","weekCheckpointTitle":"Week {w} Complete!","weekProfitSummary":"Week profit: You {p} vs Rival {r}","totalSoFar":"Total so far: You {p} vs Rival {r}","nextWeekBtn":"Start Week {w}","seasonDoneTitle":"Season Complete!","masterDoneTitle":"Match Over!","youWin":"You Win!","rivalWins":"Rival Wins!","drawGame":"It's a Tie!","statCoop":"Your Hold %","statRivalCoop":"Rival Hold %","statNE":"NE Rounds","statMutual":"Mutual Holds","xpEarnedTitle":"XP Earned","xpBase":"Completed match","xpEff":"Beat Nash baseline","xpWin":"Out-earned rival","xpCoopBonus":"Smart cooperation","xpQuiz":"Strategy Check","levelUpBanner":"LEVEL UP! You reached Lv. {lv} — {shop} unlocked!","levelUpMaster":"LEVEL UP! Lv. 4 reached — Ramen Shop & Master Mode Adaptive AI unlocked!","quizTitle":"Strategy Check (+60 XP each)","quizSub":"Prove you understand the concept to level up faster!","quizCorrect":"Spot on! +{xp} XP","quizWrong":"Not quite — here's why:","quizDoneBtn":"Claim XP & Continue","playAgainBtn":"Play Again","switchShopBtn":"Pick Shop / Mode","readInsightLabel":"AI's Read on Your Style:","insightCoop":"Predictable Cooperator — the AI exploited your trust with price cuts!","insightDefector":"Aggressive Slasher — the AI fought fire with fire to protect profit.","insightTFT":"Sharp Retaliator — you punished cuts, forcing the AI to respect Hold!","insightMixed":"True Strategist — you stayed unpredictable and kept Read % low!","insightAlt":"Rhythmic Alternator — the AI spotted your back-and-forth pattern!","shops":{"boba":{"name":"Boba Tea Stand","tag":"Prisoner's Dilemma","desc":"Symmetric 2×2 payoffs. Learn Dominant Strategy & Nash Equilibrium."},"chicken":{"name":"Fried Chicken Stall","tag":"Asymmetric Costs","desc":"Fresh oil costs more! Price wars drain your margin harder than the rival's."},"coffee":{"name":"Coffee Kiosk","tag":"Loyalty & Reputation","desc":"Holding price builds regulars (+Bonus) and shifts the Nash Equilibrium!"},"ramen":{"name":"Night Market Ramen","tag":"Market Shocks","desc":"Random events flip tonight's matrix: shortages, rain, tourists & festivals!"}},"rivals":{"friendly":{"name":"Kind Neighbor","desc":"Always holds price."},"cutthroat":{"name":"Price Shark","desc":"Always slashes price."},"tft":{"name":"Copycat (TFT)","desc":"Holds first, then copies your last move."},"random":{"name":"Coin Flipper","desc":"Randomly holds or slashes 50/50."},"adaptive":{"name":"Adaptive Boss","desc":"Learns your patterns and tries to out-earn you!"}},"events":{"normal":{"name":"Clear Night","desc":"Normal foot traffic and ingredient costs."},"spike":{"name":"Broth Shortage","desc":"Ingredients soared! Slashing prices loses money."},"tourist":{"name":"Tourist Rush","desc":"Packed street! Huge profits all around."},"rain":{"name":"Typhoon Drizzle","desc":"Few walk-ins. Undercutting turns negative."},"festival":{"name":"Street Festival","desc":"Two Nash Equilibria! Mutual Hold hits a jackpot."}},"guideTitle":"Game Theory Cheat Sheet","guideCards":[{"t":"Prisoner's Dilemma","b":"Both shops earn more by Holding together, yet each feels tempted to Slash for extra cash — trapping both in a worse price war."},{"t":"Dominant Strategy","b":"A move that pays more no matter what the rival picks (marked DOM). In classic Boba, Slash beats Hold against every rival move."},{"t":"Nash Equilibrium (NE)","b":"A cell where neither shop wants to switch alone (marked NE). Once both slash in a price war, holding alone makes you lose even more."},{"t":"Tit-for-Tat & Repeated Games","b":"When you face the same rival day after day, revenge matters! Starting nice and copying their last move encourages lasting cooperation."},{"t":"Asymmetric Payoffs","b":"Real rivals rarely share identical costs. If your frying oil costs more, a price war hurts you way harder than a cheaper competitor."},{"t":"Loyalty & Reputation","b":"In Coffee Kiosk, holding price grows regulars who add bonus profit to Hold — eventually flipping the Nash Equilibrium to (Hold, Hold)!"},{"t":"Dynamic Shocks & Stag Hunt","b":"Events change the matrix. During Festivals, both (Hold, Hold) and (Slash, Slash) are Nash Equilibria — trust unlocks the jackpot."},{"t":"Adaptive & Mixed Strategy","b":"Against the Lv. 4 Boss, repeating any fixed habit gets predicted and exploited. Mix your choices so the rival cannot read you!"}],"takeawayPd":"Takeaway: Even when mutual Hold gives higher profit, self-interest pushes both players toward the (Slash, Slash) Nash Equilibrium in single rounds.","takeawayTft":"Takeaway: In repeated games, retaliation changes the math — cooperating with a Tit-for-Tat rival beats starting a price war.","takeawayLoyalty":"Takeaway: Building reputation increases the reward for cooperation, which can literally shift a game's Nash Equilibrium!","takeawayAdaptive":"Takeaway: No single fixed move beats an adaptive opponent. Mixing your strategy keeps your patterns unreadable.","quizzes":[{"id":"q_ne","tags":["boba","general"],"q":"In classic Boba (Hold/Hold: +50/+50, Hold/Slash: +10/+80, Slash/Hold: +80/+10, Slash/Slash: +25/+25), which cell is the Nash Equilibrium?","opts":["(Hold, Hold)","(Slash, Slash)","(Hold, Slash)"],"ans":1,"exp":"At (Slash, Slash), neither shop earns more by switching alone (holding drops profit from +25 to +10)."},{"id":"q_dom","tags":["boba","general"],"q":"What is a 'Dominant Strategy' in a payoff matrix?","opts":["A move that always wins more than the rival","A move that pays you more regardless of what the rival picks","A move that splits profit evenly"],"ans":1,"exp":"A dominant strategy beats your other options no matter which move the opponent chooses."},{"id":"q_tft","tags":["boba","coffee","general"],"q":"Why does 'Tit-for-Tat' (Copycat) encourage players to Hold Price over many days?","opts":["It secretly lowers your ingredient costs","Slashing today triggers rival slashing tomorrow, wiping out future profits","It always plays Hold even when attacked"],"ans":1,"exp":"Repeated games add future consequences: cheating gains cash once, then triggers punishment."},{"id":"q_asym","tags":["chicken"],"q":"In Fried Chicken, your rival earns +22 in a price war while you only earn +12. What Game Theory concept is this?","opts":["Asymmetric Payoffs","Zero-Sum Harmony","Pure Luck"],"ans":0,"exp":"When players have different costs or advantages, payoff matrices are asymmetric — the lower-cost rival survives price wars better."},{"id":"q_loyalty","tags":["coffee"],"q":"In Coffee Kiosk, reaching max Loyalty adds +$36 whenever you Hold Price. How does that change the game?","opts":["It removes the rival shop","Hold Price can become the dominant strategy and shift the NE to (Hold, Hold)","Price wars always double in profit"],"ans":1,"exp":"Changing incentives rewrites equilibria! Loyal regulars make cooperating more profitable than undercutting."},{"id":"q_shock","tags":["ramen"],"q":"During a Ramen Festival, both (Hold, Hold: +105/+105) and (Slash, Slash: +15/+15) are Nash Equilibria. What drives the outcome?","opts":["Trust and coordination between players","Always slashing blindly","Random coin flips only"],"ans":0,"exp":"This is a Stag Hunt (coordination game): if both trust each other to Hold, both reach the superior equilibrium."},{"id":"q_mixed","tags":["master","general"],"q":"How do you defend against an Adaptive AI that predicts and counters your habits?","opts":["Always Hold Price no matter what","Use a Mixed Strategy (stay unpredictable)","Slash Price every single round"],"ans":1,"exp":"When an opponent exploits patterns, randomizing or mixing your moves keeps their read confidence low."},{"id":"q_endgame","tags":["master","general"],"q":"Why might smart rivals suddenly Slash Price on the very last day of a match?","opts":["No tomorrow means no retaliation — called the End-Game Effect","They forgot the rules","Slashing always beats loyalty on Day 1"],"ans":0,"exp":"With zero rounds left, future punishment disappears, pulling players back toward short-term defection."}],"close":"Close","offlineNote":"Lite 2D mode (Three.js CDN unavailable offline)","playAgainMaster":"Rematch Boss"},"zh-TW":{"langName":"繁體中文","title":"街頭對決","subtitle":"賽局理論大亨","tagline":"經營 3D 方塊小攤、智取對手，邊玩邊徹底搞懂賽局理論！","deviceLabel":"選擇你的遊玩裝置","deviceMobile":"手機","deviceMobileHint":"直向 • 觸控","devicePC":"電腦 / PC","devicePCHint":"寬螢幕 • 快捷鍵","shopLabel":"選擇攤位主題","rivalLabel":"選擇對手 AI","modeStandard":"5 天賽季","modeMaster":"大師模式（適應性 AI）","weeksLabel":"對戰週數","weekUnit":"{n} 週","weeksUnit":"{n} 週","daysCount":"（{d} 天）","startBtn":"開始遊戲","continueBtn":"繼續","menuBtn":"選單","guideBtn":"圖鑑","soundOn":"音效開","soundOff":"靜音","resetBtn":"重置進度","resetConfirm":"確定要重置所有等級、經驗值與已解鎖攤位回到 Lv. 1 嗎？","levelBadge":"Lv. {lv}","xpProgress":"{xp} / {next} XP","xpMax":"{xp} XP（已滿級）","unlockAt":"Lv. {lv} 解鎖","unlockMasterHint":"透過遊玩與策略小測驗升到 Lv. 4（{next} XP），即可挑戰適應性 AI！","unlockShopHint":"再獲得 {need} XP 即可解鎖「{shop}」！","locked":"未解鎖","dayLabel":"第 {d}/{total} 天","weekLabel":"第 {w}/{total} 週","you":"你","rival":"對手","holdPrice":"維持原價","slashPrice":"降價搶客","holdSub":"合作","slashSub":"背叛","nextDay":"下一天","seeResults":"查看結算","matrixTitle":"即時報酬矩陣","matrixSub":"今日利潤（藍字＝你，紅字＝對手）","matrixRivalCol":"對手選擇","matrixYouRow":"你的選擇","neBadge":"納許","domBadge":"優勢","neTip":"納許均衡：在對手不變的前提下，單獨改變策略都不會更賺。","domTip":"優勢策略：無論對手選什麼，這個選擇的報酬都更高。","cellCC":"雙贏合作：雙方維持利潤、和平分流顧客。","cellCD":"你守價、對手降價：撿便宜的客人全跑去對手那邊！","cellDC":"你降價、對手守價：這回合你搶走大半客流！","cellDD":"價格戰：兩邊排滿人潮，但薄利多銷大家都不好賺！","choosingPrompt":"決定今天的定價策略！點擊前先觀察報酬矩陣。","outcomeCC":"雙方合作！你 {p}，對手 {r}。利潤相當健康。","outcomeCD":"被背刺了！你守價但對手降價。你 {p}，對手 {r}。","outcomeDC":"奇襲成功！你降價搶走客源。你 {p}，對手 {r}。","outcomeDD":"爆發價格戰！雙方都降價。你 {p}，對手 {r}。","neHitNote":"這格是納許均衡：若對方不改變選擇，你單方面改策略反而不會更賺。","pdTrapNote":"這就是囚徒困境：雙方合作明明最賺，但怕被背叛會逼大家一起降價！","stagNote":"協調賽局！「雙合作」與「雙降價」都是納許均衡——信任才能拿大獎。","loyaltyShiftedNote":"口碑改寫了數學！你的熟客讓「維持原價」比降價更有利可圖。","asymmetricNote":"不對稱成本！價格戰對你的利潤傷害比對手更重。","lossNote":"虧本警示！在這種行情下硬降價，每賣一份都在倒貼。","keyHintPC":"快捷鍵：[1] 維持原價 • [2] 降價 • [空白鍵] 下一天","loyaltyLabel":"熟客度","loyaltyBonus":"守價加成：+${b}","rivalLoyaltyBonus":"對手 +${b}","eventLabel":"今晚行情","historyLabel":"紀錄","adaptLabel":"AI 讀心","adaptHint":"AI 對你行為模式的掌握程度","profitRace":"累積利潤","leading":"領先對手 +${diff}","trailing":"落後對手 +${diff}","tied":"平手膠著！","weekCheckpointTitle":"第 {w} 週結算！","weekProfitSummary":"本週利潤：你 {p} vs 對手 {r}","totalSoFar":"目前總利潤：你 {p} vs 對手 {r}","nextWeekBtn":"開始第 {w} 週","seasonDoneTitle":"賽季結束！","masterDoneTitle":"終極對決結束！","youWin":"你贏了！","rivalWins":"對手獲勝！","drawGame":"雙方平手！","statCoop":"你的合作率","statRivalCoop":"對手合作率","statNE":"命中納許次數","statMutual":"雙方合作次數","xpEarnedTitle":"獲得經驗值","xpBase":"完成對戰","xpEff":"超越納許基準","xpWin":"總利潤勝出","xpCoopBonus":"聰明合作獎勵","xpQuiz":"策略小測驗","levelUpBanner":"升級啦！達到 Lv. {lv} — 已解鎖「{shop}」！","levelUpMaster":"升級啦！達到 Lv. 4 — 已解鎖「夜市拉麵」與「大師模式：適應性 AI」！","quizTitle":"策略小測驗（每題 +60 XP）","quizSub":"答對概念題能更快升級解鎖新攤位！","quizCorrect":"完全正確！+{xp} XP","quizWrong":"差一點點，原因在這：","quizDoneBtn":"領取 XP 並繼續","playAgainBtn":"再玩一局","switchShopBtn":"切換攤位 / 模式","readInsightLabel":"AI 對你風格的分析：","insightCoop":"可預測的濫好人 — AI 看穿你的善意，趁機瘋狂降價收割！","insightDefector":"激進價格戰狂 — AI 以牙還牙強硬防守，避免被你壓著打。","insightTFT":"狠角色（以牙還牙）— 你會報復降價，迫使 AI 學會尊重合作！","insightMixed":"真正的高手！你的決策難以預測，讓 AI 讀心率一直很低！","insightAlt":"規律輪流派 — AI 抓到你「一次合作、一次降價」的節奏了！","shops":{"boba":{"name":"珍珠奶茶攤","tag":"囚徒困境","desc":"對稱 2×2 報酬矩陣，輕鬆掌握優勢策略與納許均衡。"},"chicken":{"name":"炸雞攤","tag":"不對稱成本","desc":"新鮮炸油成本更高！價格戰對你的傷害遠大於對手。"},"coffee":{"name":"咖啡吧","tag":"熟客與聲譽","desc":"維持原價會累積熟客加成，甚至能把納許均衡翻轉成雙贏！"},"ramen":{"name":"夜市拉麵","tag":"動態市場衝擊","desc":"隨機事件改寫今晚矩陣：缺料漲價、暴雨、觀光人潮與祭典！"}},"rivals":{"friendly":{"name":"佛心鄰居","desc":"永遠維持原價合作。"},"cutthroat":{"name":"殺價狂魔","desc":"永遠降價搶客。"},"tft":{"name":"以牙還牙","desc":"首日合作，之後複製你上一天的選擇。"},"random":{"name":"擲硬幣派","desc":"50/50 隨機守價或降價。"},"adaptive":{"name":"適應性魔王","desc":"學習你的習慣，目標是總利潤贏過你！"}},"events":{"normal":{"name":"晴朗夜晚","desc":"人潮與原物料成本皆正常。"},"spike":{"name":"大骨湯料缺貨","desc":"成本飆漲！降價搶客反而會虧錢。"},"tourist":{"name":"觀光客爆滿","desc":"整條街人潮爆炸，雙方報酬大幅上升！"},"rain":{"name":"颱風毛雨","desc":"出門人少，亂降價會變成負利潤。"},"festival":{"name":"夜市祭典","desc":"雙納許均衡！互相合作才能抱走大獎。"}},"guideTitle":"賽局理論速查圖鑑","guideCards":[{"t":"囚徒困境","b":"兩家都維持原價明明更賺，但彼此擔心吃虧而降價，結果雙雙落入更慘的價格戰。"},{"t":"優勢策略","b":"不論對手怎麼出招，都對你最有利的策略（標記「優勢」）。在珍奶攤中，降價嚴格優於守價。"},{"t":"納許均衡","b":"沒有任何一方能靠單獨改變選擇而多賺的格子（標記「納許」）。陷入雙降價後，單獨守價只會更慘。"},{"t":"以牙還牙與重複賽局","b":"天天見面的對手會記仇！首日釋出善意、對手降價就反擊，能有效逼出長期合作。"},{"t":"不對稱報酬","b":"現實中對手的成本結構常不同。像炸雞攤若你的油價較高，打價格戰會比對方受傷更重。"},{"t":"熟客與聲譽機制","b":"咖啡吧只要守價就能養熟客並獲得加成，累積夠高時甚至能把納許均衡翻轉為（雙合作）！"},{"t":"市場衝擊與獵鹿賽局","b":"環境變動會改變矩陣。祭典時（雙合作）和（雙降價）都是均衡，互信才能拿下大獎。"},{"t":"適應性與混合策略","b":"面對 Lv. 4 魔王時，任何固定套路都會被預測反制。隨機混搭策略才能避免被 AI 看穿！"}],"takeawayPd":"核心觀念：即使合作總利潤更高，但在單局裡自利動機往往把雙方推向（降價、降價）的納許均衡。","takeawayTft":"核心觀念：重複互動會帶來未來報復的成本——跟「以牙還牙」的對手合作，長期比亂降價更賺。","takeawayLoyalty":"核心觀念：改變誘因就能改寫均衡！建立熟客聲譽能讓合作的回報超過背叛。","takeawayAdaptive":"核心觀念：沒有單一固定招式能打贏適應性對手，混合策略能避免規律被鎖定。","quizzes":[{"id":"q_ne","tags":["boba","general"],"q":"在珍奶攤（守/守 +50/+50、守/降 +10/+80、降/守 +80/+10、降/降 +25/+25）中，哪一格是納許均衡？","opts":["（維持原價，維持原價）","（降價，降價）","（維持原價，降價）"],"ans":1,"exp":"在（降價，降價）時，任何一方單獨改回守價，利潤都會從 +25 掉到 +10，因此沒有人願意單獨改變。"},{"id":"q_dom","tags":["boba","general"],"q":"報酬矩陣裡的「優勢策略」是什麼意思？","opts":["保證賺得比對手多的招式","無論對手選什麼，報酬都比較高的招式","讓雙方平分利潤的招式"],"ans":1,"exp":"只要對所有對手可能的行動而言，某個選擇都比其他選擇更有利，它就是優勢策略。"},{"id":"q_tft","tags":["boba","coffee","general"],"q":"為什麼面對「以牙還牙」對手時，玩家更傾向維持原價合作？","opts":["它會偷偷幫你降低成本","今天降價背叛，明天就會被對手降價報復而損失長期利潤","不管怎樣它都不會降價"],"ans":1,"exp":"重複賽局加入了未來代價，背叛雖然能賺一次快錢，卻會引發後續報復。"},{"id":"q_asym","tags":["chicken"],"q":"在炸雞攤價格戰中，對手賺 +22 而你只賺 +12。這代表什麼賽局概念？","opts":["不對稱報酬","零和和平","純粹運氣"],"ans":0,"exp":"當雙方成本或條件不同時，報酬矩陣會呈現不對稱，成本較低的一方更能撐住價格戰。"},{"id":"q_loyalty","tags":["coffee"],"q":"在咖啡吧裡，熟客滿級後每次守價可多賺 +$36。這對賽局有何影響？","opts":["對手攤位會消失","維持原價會變成優勢策略，並將納許均衡翻轉到（雙合作）","價格戰報酬自動翻倍"],"ans":1,"exp":"改變誘因結構能改寫均衡！高額熟客獎勵讓守價合作比降價更具吸引力。"},{"id":"q_shock","tags":["ramen"],"q":"拉麵祭典中（雙合作 +105/+105）與（雙降價 +15/+15）都是納許均衡。關鍵取決於什麼？","opts":["雙方的信任與協調","盲目永遠降價","只能靠擲硬幣"],"ans":0,"exp":"這屬於「獵鹿賽局」（協調賽局）：只要彼此信任一起守價，就能攜手拿下最高均衡。"},{"id":"q_mixed","tags":["master","general"],"q":"面對會預測並反制你習慣的「適應性 AI」，最好的應對方式是什麼？","opts":["永遠維持原價","使用混合策略（保持不可預測性）","每回合無腦降價"],"ans":1,"exp":"當對手會捕捉規律並反制時，適度隨機混搭出招才能壓低 AI 的預測準確率。"},{"id":"q_endgame","tags":["master","general"],"q":"為什麼聰明的對手常會在「最後一天」突然降價背叛？","opts":["沒有明天就不怕報復（終局效應）","它忘記規則了","第一天降價必然雙贏"],"ans":0,"exp":"在有限重複賽局的最後一局，後續懲罰歸零，理性玩家容易退回短期自利選擇。"}],"close":"關閉","offlineNote":"輕量 2D 模式（離線無法載入 Three.js）","playAgainMaster":"再戰魔王"},"id":{"langName":"Bahasa Indonesia","title":"Rival Street","subtitle":"Taipan Teori Permainan","tagline":"Kelola kios 3D kotak, kalahkan rival, dan pahami Teori Permainan!","deviceLabel":"Pilih Perangkatmu","deviceMobile":"HP / Mobile","deviceMobileHint":"Potret • Sentuh","devicePC":"PC / Laptop","devicePCHint":"Layar Lebar • Tombol","shopLabel":"Pilih Tema Kios","rivalLabel":"Pilih AI Rival","modeStandard":"Musim 5 Hari","modeMaster":"Mode Master (AI Adaptif)","weeksLabel":"Durasi Laga","weekUnit":"{n} Mgg","weeksUnit":"{n} Mgg","daysCount":"({d} Hari)","startBtn":"MULAI MAIN","continueBtn":"LANJUT","menuBtn":"Menu","guideBtn":"Panduan","soundOn":"Suara Hidup","soundOff":"Suara Mati","resetBtn":"Reset XP","resetConfirm":"Reset semua level, XP, dan kios yang terbuka kembali ke Lv. 1?","levelBadge":"Lv. {lv}","xpProgress":"{xp} / {next} XP","xpMax":"{xp} XP (MAKS)","unlockAt":"Buka Lv. {lv}","unlockMasterHint":"Capai Lv. 4 ({next} XP) lewat bermain & kuis agar AI Adaptif terbuka!","unlockShopHint":"Kumpulkan {need} XP lagi untuk membuka {shop}!","locked":"Terkunci","dayLabel":"Hari {d}/{total}","weekLabel":"Minggu {w}/{total}","you":"Kamu","rival":"Rival","holdPrice":"Tahan Harga","slashPrice":"Banting Harga","holdSub":"Kooperasi","slashSub":"Potong Harga","nextDay":"Hari Berikut","seeResults":"Lihat Hasil","matrixTitle":"Matriks Hasil Langsung","matrixSub":"Untung hari ini (Biru = Kamu, Merah = Rival)","matrixRivalCol":"Pilihan Rival","matrixYouRow":"Pilihanmu","neBadge":"NE","domBadge":"DOM","neTip":"Keseimbangan Nash: Tak ada yang untung jika berubah sendiri.","domTip":"Strategi Dominan: Selalu lebih untung apa pun pilihan rival.","cellCC":"Sama-sama Tahan: Margin aman dan pelanggan terbagi rapi.","cellCD":"Kamu Tahan, Rival Banting: Pembeli kabur ke toko rival!","cellDC":"Kamu Banting, Rival Tahan: Kamu menyerap mayoritas pembeli!","cellDD":"Perang Harga: Ramai sih, tapi untung tipis melukai keduanya!","choosingPrompt":"Tentukan strategi harga hari ini! Cek matriks sebelum memilih.","outcomeCC":"Sama-sama Tahan! Kamu {p}, Rival {r}. Margin sehat.","outcomeCD":"Kena potong! Kamu tahan, rival banting. Kamu {p}, Rival {r}.","outcomeDC":"Berhasil! Kamu banting saat rival tahan. Kamu {p}, Rival {r}.","outcomeDD":"Perang Harga! Keduanya banting. Kamu {p}, Rival {r}.","neHitNote":"Kamu mendarat di Keseimbangan Nash — tak ada pihak yang untung jika pindah sendirian.","pdTrapNote":"Inilah Dilema Tahanan: Tahan bersama lebih untung, tapi rasa takut memicu perang harga!","stagNote":"Permainan koordinasi! (Tahan, Tahan) dan (Banting, Banting) sama-sama NE — saling percaya menang besar.","loyaltyShiftedNote":"Reputasi mengubah hitungan! Pelanggan setia membuat Tahan Harga lebih untung.","asymmetricNote":"Biaya tak simetris! Perang harga memukul marginmu lebih keras daripada rival.","lossNote":"Rugi margin! Banting harga di kondisi ini justru membuatmu kehilangan uang.","keyHintPC":"Tombol: [1] Tahan • [2] Banting • [Spasi] Lanjut","loyaltyLabel":"Loyalitas","loyaltyBonus":"Bonus Tahan: +${b}","rivalLoyaltyBonus":"Rival +${b}","eventLabel":"Malam Ini","historyLabel":"Riwayat","adaptLabel":"Bacaan AI","adaptHint":"Seberapa baik AI membaca polamu","profitRace":"Total Untung","leading":"Unggul +${diff}","trailing":"Tertinggal +${diff}","tied":"Skor seri!","weekCheckpointTitle":"Minggu {w} Selesai!","weekProfitSummary":"Untung minggu ini: Kamu {p} vs Rival {r}","totalSoFar":"Total sementara: Kamu {p} vs Rival {r}","nextWeekBtn":"Mulai Minggu {w}","seasonDoneTitle":"Musim Selesai!","masterDoneTitle":"Laga Berakhir!","youWin":"Kamu Menang!","rivalWins":"Rival Menang!","drawGame":"Hasil Seri!","statCoop":"Kooperasimu","statRivalCoop":"Kooperasi Rival","statNE":"Ronde NE","statMutual":"Tahan Bersama","xpEarnedTitle":"XP Didapat","xpBase":"Selesaikan laga","xpEff":"Kalahkan batas Nash","xpWin":"Untung lebih besar","xpCoopBonus":"Kerja sama cerdas","xpQuiz":"Cek Strategi","levelUpBanner":"NAIK LEVEL! Lv. {lv} — {shop} terbuka!","levelUpMaster":"NAIK LEVEL! Lv. 4 — Ramen & Mode Master AI Adaptif terbuka!","quizTitle":"Cek Strategi (+60 XP/soal)","quizSub":"Jawab dengan benar agar cepat naik level!","quizCorrect":"Tepat sekali! +{xp} XP","quizWrong":"Hampir tepat — penjelasannya:","quizDoneBtn":"Ambil XP & Lanjut","playAgainBtn":"Main Lagi","switchShopBtn":"Ganti Kios / Mode","readInsightLabel":"Analisis AI tentang Gayamu:","insightCoop":"Kooperator Mudah Ditebak — AI memanfaatkan kebaikanmu!","insightDefector":"Agresif Banting Harga — AI membalas keras demi menjaga untung.","insightTFT":"Pembalas Tegas — hukumanmu memaksa AI menghormati Tahan Harga!","insightMixed":"Ahli Strategi! Gayamu sulit ditebak sehingga Bacaan AI rendah.","insightAlt":"Pola Bergantian — AI menangkap ritme bolak-balikmu!","shops":{"boba":{"name":"Kios Boba","tag":"Dilema Tahanan","desc":"Matriks 2×2 simetris. Pahami Strategi Dominan & NE."},"chicken":{"name":"Ayam Goreng","tag":"Biaya Tak Simetris","desc":"Minyak segar mahal! Perang harga lebih menyakiti marginmu."},"coffee":{"name":"Kios Kopi","tag":"Loyalitas & Reputasi","desc":"Tahan harga menambah bonus pelanggan setia & menggeser NE!"},"ramen":{"name":"Ramen Malam","tag":"Guncangan Pasar","desc":"Event acak mengubah matriks: langka, hujan, turis & festival!"}},"rivals":{"friendly":{"name":"Tetangga Ramah","desc":"Selalu menahan harga."},"cutthroat":{"name":"Hiu Harga","desc":"Selalu membanting harga."},"tft":{"name":"Peniru (TFT)","desc":"Tahan dulu, lalu meniru langkah terakhirmu."},"random":{"name":"Lempar Koin","desc":"Acak 50/50 antara tahan dan banting."},"adaptive":{"name":"Bos Adaptif","desc":"Membaca polamu dan mengejar profit lebih tinggi!"}},"events":{"normal":{"name":"Malam Cerah","desc":"Pengunjung dan biaya bahan normal."},"spike":{"name":"Bahan Langka","desc":"Harga bahan naik! Banting harga bikin rugi."},"tourist":{"name":"Serbuan Turis","desc":"Jalanan penuh sesak! Untung besar untuk semua."},"rain":{"name":"Gerimis Badai","desc":"Pembeli sepi. Potong harga bikin minus."},"festival":{"name":"Festival Malam","desc":"Dua NE! Saling percaya memberi jackpot besar."}},"guideTitle":"Ringkasan Teori Permainan","guideCards":[{"t":"Dilema Tahanan","b":"Tahan bersama lebih untung, tapi godaan banting harga menyeret keduanya ke perang harga."},{"t":"Strategi Dominan","b":"Pilihan yang selalu lebih untung apa pun langkah rival (tanda DOM)."},{"t":"Keseimbangan Nash (NE)","b":"Kondisi saat tak satu pun pihak untung bila berubah sendiri (tanda NE)."},{"t":"Tit-for-Tat & Laga Berulang","b":"Laga berulang membuat balas dendam bermakna — meniru langkah lawan mendorong kerja sama."},{"t":"Hasil Tak Simetris","b":"Biaya tiap toko berbeda. Jika modalmu lebih tinggi, perang harga lebih melukaimu."},{"t":"Loyalitas & Reputasi","b":"Bonus pelanggan setia di Kios Kopi bisa menggeser NE menjadi (Tahan, Tahan)!"},{"t":"Guncangan & Stag Hunt","b":"Event festival menciptakan dua NE — saling percaya menghasilkan untung maksimal."},{"t":"Strategi Campuran & Adaptif","b":"Melawan Bos Lv. 4, pola tetap mudah dibaca. Acak strategimu agar tak mudah dieksploitasi!"}],"takeawayPd":"Inti: Meski kerja sama lebih untung, ego jangka pendek sering mendorong ke NE (Banting, Banting).","takeawayTft":"Inti: Di permainan berulang, membalas pengkhianatan membuat kerja sama lebih menguntungkan.","takeawayLoyalty":"Inti: Mengubah insentif lewat loyalitas benar-benar bisa memindahkan Keseimbangan Nash!","takeawayAdaptive":"Inti: Tidak ada satu trik kaku melawan AI adaptif — campurkan pilihanmu agar sulit terbaca.","quizzes":[{"id":"q_ne","tags":["boba","general"],"q":"Di Kios Boba (T/T +50/+50, T/B +10/+80, B/T +80/+10, B/B +25/+25), mana Keseimbangan Nash?","opts":["(Tahan, Tahan)","(Banting, Banting)","(Tahan, Banting)"],"ans":1,"exp":"Di (Banting, Banting), pindah ke Tahan sendirian menurunkan untung dari +25 ke +10."},{"id":"q_dom","tags":["boba","general"],"q":"Apa itu 'Strategi Dominan' dalam matriks hasil?","opts":["Pilihan yang selalu menang dari rival","Pilihan terbaik apa pun langkah rival","Pilihan berbagi untung rata"],"ans":1,"exp":"Strategi dominan memberi hasil lebih tinggi terlepas dari pilihan lawan."},{"id":"q_tft","tags":["boba","coffee","general"],"q":"Mengapa 'Peniru (Tit-for-Tat)' mendorong pemain menahan harga?","opts":["Menurunkan biaya otomatis","Banting hari ini memicu balasan besok","Selalu menahan harga selamanya"],"ans":1,"exp":"Permainan berulang memberi konsekuensi masa depan atas pengkhianatan."},{"id":"q_asym","tags":["chicken"],"q":"Saat perang harga, rival dapat +22 sedangkan kamu +12. Ini konsep apa?","opts":["Hasil Tak Simetris","Keberuntungan Murni","Zero-Sum Harmonis"],"ans":0,"exp":"Biaya bahan yang berbeda menghasilkan matriks tak simetris."},{"id":"q_loyalty","tags":["coffee"],"q":"Bonus loyalitas +$36 saat Tahan Harga di Kios Kopi mengubah permainan karena...","opts":["Menghapus toko rival","Tahan bisa menjadi strategi dominan & menggeser NE","Perang harga jadi selalu untung 2x"],"ans":1,"exp":"Insentif reputasi dapat memindahkan keseimbangan ke (Tahan, Tahan)."},{"id":"q_shock","tags":["ramen"],"q":"Saat Festival, (Tahan, Tahan +105) dan (Banting, Banting +15) sama-sama NE. Kuncinya apa?","opts":["Kepercayaan & koordinasi","Asal banting harga","Lempar koin saja"],"ans":0,"exp":"Ini permainan koordinasi (Stag Hunt): saling percaya membuka jackpot."},{"id":"q_mixed","tags":["master","general"],"q":"Bagaimana menghadapi AI Adaptif yang membaca polamu?","opts":["Selalu Tahan Harga","Gunakan Strategi Campuran (acak & tak tertebak)","Selalu Banting Harga"],"ans":1,"exp":"Mengacak pola membuat AI kesulitan memprediksi langkah berikutnya."},{"id":"q_endgame","tags":["master","general"],"q":"Kenapa rival pintar sering membanting harga di hari terakhir?","opts":["Tak ada hari esok untuk membalas (Efek Akhir Laga)","Lupa aturan","Hari pertama selalu kalah"],"ans":0,"exp":"Tanpa ronde tersisa, ancaman balasan hilang di hari penutup."}],"close":"Tutup","offlineNote":"Mode 2D ringan (Three.js butuh internet)","playAgainMaster":"Tantang Ulang"},"th":{"langName":"ภาษาไทย","title":"Rival Street","subtitle":"เกมเศรษฐีทฤษฎีเกม","tagline":"บริหารร้านบล็อก 3D ชิงไหวชิงพริบคู่แข่ง แล้วเข้าใจทฤษฎีเกมแบบสนุกสุดๆ!","deviceLabel":"เลือกอุปกรณ์ของคุณ","deviceMobile":"มือถือ","deviceMobileHint":"แนวตั้ง • แตะหน้าจอ","devicePC":"คอมพิวเตอร์ / PC","devicePCHint":"จอกว้าง • คีย์ลัด","shopLabel":"เลือกธีมร้าน","rivalLabel":"เลือกคู่แข่ง AI","modeStandard":"ซีซัน 5 วัน","modeMaster":"โหมดมาสเตอร์ (AI ปรับตัว)","weeksLabel":"ระยะเวลาแข่ง","weekUnit":"{n} สัปดาห์","weeksUnit":"{n} สัปดาห์","daysCount":"({d} วัน)","startBtn":"เริ่มเกม","continueBtn":"ไปต่อ","menuBtn":"เมนู","guideBtn":"คู่มือ","soundOn":"เปิดเสียง","soundOff":"ปิดเสียง","resetBtn":"รีเซ็ต XP","resetConfirm":"ต้องการรีเซ็ตเลเวล XP และร้านที่ปลดล็อกทั้งหมดกลับเป็น Lv. 1 หรือไม่?","levelBadge":"Lv. {lv}","xpProgress":"{xp} / {next} XP","xpMax":"{xp} XP (สูงสุด)","unlockAt":"ปลดล็อก Lv. {lv}","unlockMasterHint":"อัปถึง Lv. 4 ({next} XP) ด้วยการเล่นและทำควิซเพื่อปลดล็อก AI ปรับตัว!","unlockShopHint":"เก็บเพิ่มอีก {need} XP เพื่อปลดล็อก {shop}!","locked":"ล็อกอยู่","dayLabel":"วันที่ {d}/{total}","weekLabel":"สัปดาห์ {w}/{total}","you":"คุณ","rival":"คู่แข่ง","holdPrice":"คงราคา","slashPrice":"ลดราคา","holdSub":"ร่วมมือ","slashSub":"ตัดราคา","nextDay":"วันถัดไป","seeResults":"ดูสรุปผล","matrixTitle":"ตารางผลตอบแทนสด","matrixSub":"กำไรวันนี้ (น้ำเงิน = คุณ, แดง = คู่แข่ง)","matrixRivalCol":"ทางเลือกคู่แข่ง","matrixYouRow":"ทางเลือกคุณ","neBadge":"NE","domBadge":"DOM","neTip":"ดุลยภาพแนช: ไม่มีใครได้กำไรเพิ่มหากเปลี่ยนกลยุทธ์เพียงฝ่ายเดียว","domTip":"กลยุทธ์เด่น: ให้ผลตอบแทนสูงกว่าเสมอไม่ว่าคู่แข่งจะเลือกอะไร","cellCC":"คงราคาคู่: รักษากำไรได้ดีและแบ่งลูกค้าอย่างสงบ","cellCD":"คุณคงราคา คู่แข่งลด: ลูกค้าหนีไปร้านคู่แข่งหมด!","cellDC":"คุณลดราคา คู่แข่งคง: รอบนี้คุณกวาดลูกค้าเกือบหมด!","cellDD":"สงครามราคา: คนแน่นร้านทั้งคู่ แต่กำไรบางจนเจ็บตัว!","choosingPrompt":"ตัดสินใจราคาก่อนวันนี้! ดูตารางผลตอบแทนก่อนกดเลือก","outcomeCC":"ร่วมมือกัน! คุณ {p}, คู่แข่ง {r} กำไรสวยทั้งคู่","outcomeCD":"โดนตัดราคา! คุณคงราคาแต่คู่แข่งลด คุณ {p}, คู่แข่ง {r}","outcomeDC":"สำเร็จ! คุณลดราคาตัดหน้าคู่แข่ง คุณ {p}, คู่แข่ง {r}","outcomeDD":"สงครามราคา! ลดราคาทั้งคู่ คุณ {p}, คู่แข่ง {r}","neHitNote":"ลงช่องดุลยภาพแนช — หากคู่แข่งไม่เปลี่ยน การเปลี่ยนคนเดียวจะไม่ได้กำไรเพิ่ม","pdTrapNote":"นี่คือภาวะนักโทษ! ร่วมมือได้กำไรกว่า แต่ความกลัวทำให้ต่างฝ่ายต่างลดราคา","stagNote":"เกมประสานความร่วมมือ! ทั้งคู่มีดุลยภาพแนช 2 จุด ความไว้ใจพาไปรับรางวัลใหญ่","loyaltyShiftedNote":"ชื่อเสียงเปลี่ยนสมการ! ลูกค้าประจำทำให้การคงราคาคุ้มกว่าลดราคา","asymmetricNote":"ต้นทุนไม่เท่ากัน! สงครามราคาทำร้ายกำไรคุณหนักกว่าคู่แข่ง","lossNote":"ขาดทุนต่อชาม! การลดราคาในสถานการณ์นี้ทำให้เสียเงินจริง","keyHintPC":"คีย์ลัด: [1] คงราคา • [2] ลดราคา • [Space] ถัดไป","loyaltyLabel":"ลูกค้าประจำ","loyaltyBonus":"โบนัสคงราคา: +${b}","rivalLoyaltyBonus":"คู่แข่ง +${b}","eventLabel":"คืนนี้","historyLabel":"ประวัติ","adaptLabel":"AI อ่านใจ","adaptHint":"ความแม่นยำที่ AI คาดเดาพฤติกรรมคุณ","profitRace":"กำไรสะสม","leading":"นำอยู่ +${diff}","trailing":"ตามหลัง +${diff}","tied":"เสมอกัน!","weekCheckpointTitle":"จบสัปดาห์ที่ {w}!","weekProfitSummary":"กำไรสัปดาห์นี้: คุณ {p} vs คู่แข่ง {r}","totalSoFar":"กำไรรวมตอนนี้: คุณ {p} vs คู่แข่ง {r}","nextWeekBtn":"เริ่มสัปดาห์ {w}","seasonDoneTitle":"จบซีซัน!","masterDoneTitle":"จบการดวล!","youWin":"คุณชนะ!","rivalWins":"คู่แข่งชนะ!","drawGame":"เสมอกัน!","statCoop":"อัตราคงราคาคุณ","statRivalCoop":"อัตราคู่แข่ง","statNE":"รอบที่ลง NE","statMutual":"ร่วมมือคู่","xpEarnedTitle":"XP ที่ได้รับ","xpBase":"เล่นจบแมตช์","xpEff":"เหนือกว่าเกณฑ์แนช","xpWin":"กำไรชนะคู่แข่ง","xpCoopBonus":"ร่วมมืออย่างฉลาด","xpQuiz":"ควิซกลยุทธ์","levelUpBanner":"เลเวลอัป! ถึง Lv. {lv} — ปลดล็อก {shop}!","levelUpMaster":"เลเวลอัป! Lv. 4 — ปลดล็อกราเมง & โหมดมาสเตอร์ AI ปรับตัว!","quizTitle":"ควิซกลยุทธ์ (+60 XP/ข้อ)","quizSub":"ตอบถูกเพื่ออัปเลเวลปลดล็อกร้านเร็วขึ้น!","quizCorrect":"ถูกต้อง! +{xp} XP","quizWrong":"ยังไม่ใช่นะ คำอธิบายคือ:","quizDoneBtn":"รับ XP และไปต่อ","playAgainBtn":"เล่นอีกครั้ง","switchShopBtn":"เปลี่ยนร้าน / โหมด","readInsightLabel":"AI วิเคราะห์สไตล์คุณ:","insightCoop":"สายใจดีเดาง่าย — AI ฉวยโอกาสลดราคาเอาเปรียบ!","insightDefector":"สายลุยตัดราคา — AI เลยสู้กลับด้วยราคาเหมือนกัน","insightTFT":"สายเอาคืน (TFT) — คุณลงโทษเมื่อโดนตัด ทำให้ AI ยอมเคารพ!","insightMixed":"ยอดนักกลยุทธ์! คุณคาดเดายากมาก จน AI อ่านใจไม่ถูก!","insightAlt":"สายสลับเป็นจังหวะ — AI จับทางสลับคง/ลดของคุณได้!","shops":{"boba":{"name":"ร้านชานมไข่มุก","tag":"ภาวะนักโทษ","desc":"ตาราง 2×2 สมมาตร เรียนรู้กลยุทธ์เด่น & ดุลยภาพแนช"},"chicken":{"name":"ร้านไก่ทอด","tag":"ต้นทุนไม่สมมาตร","desc":"น้ำมันสดแพงกว่า! สงครามราคากระทบคุณหนักกว่าคู่แข่ง"},"coffee":{"name":"คีออสก์กาแฟ","tag":"ลูกค้าประจำ","desc":"คงราคาสะสมลูกค้าประจำ เพิ่มโบนัสและย้ายจุดดุลยภาพแนช!"},"ramen":{"name":"ราเมงตลาดกลางคืน","tag":"เหตุการณ์พลิกผัน","desc":"อีเวนต์สุ่มเปลี่ยนตาราง: ของขาด ฝนตก นักท่องเที่ยว และเทศกาล!"}},"rivals":{"friendly":{"name":"เพื่อนบ้านใจดี","desc":"คงราคาตลอดเวลา"},"cutthroat":{"name":"เจ้าแห่งการตัดราคา","desc":"ลดราคาตลอดเวลา"},"tft":{"name":"ตาต่อตา (TFT)","desc":"เริ่มคงราคา แล้วเลียนแบบตาที่แล้วของคุณ"},"random":{"name":"โยนเหรียญ","desc":"สุ่ม 50/50 ระหว่างคงและลดราคา"},"adaptive":{"name":"บอสปรับตัว","desc":"เรียนรู้แพตเทิร์นคุณเพื่อทำกำไรแซง!"}},"events":{"normal":{"name":"คืนฟ้าโปร่ง","desc":"จำนวนลูกค้าและต้นทุนปกติ"},"spike":{"name":"วัตถุดิบขาด","desc":"ต้นทุนพุ่ง! ลดราคาแล้วขาดทุนทันที"},"tourist":{"name":"คลื่นนักท่องเที่ยว","desc":"คนแน่นถนน กำไรพุ่งทุกทางเลือก!"},"rain":{"name":"ฝนปรอยพายุ","desc":"คนน้อย ตัดราคาจะติดลบ"},"festival":{"name":"เทศกาลตลาดนัด","desc":"มี 2 ดุลยภาพแนช! ไว้ใจกันรับแจ็กพอต"}},"guideTitle":"สรุปทฤษฎีเกมฉบับย่อ","guideCards":[{"t":"ภาวะนักโทษ","b":"ร่วมมือกันกำไรสูงกว่า แต่ต่างฝ่ายกลัวเสียเปรียบจึงต่างลดราคาจนเจ็บทั้งคู่"},{"t":"กลยุทธ์เด่น","b":"ทางเลือกที่ได้กำไรสูงกว่าเสมอไม่ว่าคู่แข่งจะเลือกอะไร (ป้าย DOM)"},{"t":"ดุลยภาพแนช (NE)","b":"จุดที่ไม่มีใครอยากเปลี่ยนกลยุทธ์เพียงคนเดียว (ป้าย NE)"},{"t":"ตาต่อตา & เกมทำซ้ำ","b":"การเจอคู่แข่งซ้ำๆ ทำให้การแก้แค้นมีความหมาย และกระตุ้นความร่วมมือ"},{"t":"ผลตอบแทนไม่สมมาตร","b":"ต้นทุนต่างกัน ทำให้สงครามราคาเจ็บไม่เท่ากัน"},{"t":"ความภักดี & ชื่อเสียง","b":"โบนัสลูกค้าประจำในร้านกาแฟช่วยย้าย NE ไปเป็น (คงราคา, คงราคา) ได้!"},{"t":"เหตุการณ์ & Stag Hunt","b":"งานเทศกาลสร้าง 2 NE — ต้องอาศัยความเชื่อใจเพื่อคว้าผลลัพธ์สูงสุด"},{"t":"กลยุทธ์ผสม & AI ปรับตัว","b":"เมื่อเจอบอส Lv. 4 การเล่นแบบเดิมจะถูกจับทาง ต้องสลับให้เดายาก!"}],"takeawayPd":"สรุป: แม้ว่าร่วมมือจะได้กำไรกว่า แต่ความกลัวมักดึงทั้งคู่ไปสู่จุด (ลด, ลด)","takeawayTft":"สรุป: ในเกมทำซ้ำ การเอาคืนทำให้ร่วมมือกับคู่แข่งแบบ TFT คุ้มกว่าในระยะยาว","takeawayLoyalty":"สรุป: แรงจูงใจจากชื่อเสียงสามารถย้ายดุลยภาพแนชของเกมได้จริง!","takeawayAdaptive":"สรุป: ไม่มีท่าตายตัวที่ชนะ AI ปรับตัวได้ การผสมกลยุทธ์ทำให้จับทางไม่ได้","quizzes":[{"id":"q_ne","tags":["boba","general"],"q":"ในร้านชานม (คง/คง +50, คง/ลด +10/+80, ลด/คง +80/+10, ลด/ลด +25) จุด NE คือช่องใด?","opts":["(คง, คง)","(ลด, ลด)","(คง, ลด)"],"ans":1,"exp":"ที่ (ลด, ลด) การเปลี่ยนกลับไปคงราคาคนเดียวทำให้กำไรลดจาก +25 เหลือ +10"},{"id":"q_dom","tags":["boba","general"],"q":"'กลยุทธ์เด่น' ในตารางผลตอบแทนหมายถึงอะไร?","opts":["ท่าที่ชนะคู่แข่งทุกครั้ง","ท่าที่ให้กำไรคุณมากกว่าเสมอไม่ว่าคู่แข่งเลือกอะไร","ท่าที่แบ่งกำไรเท่ากัน"],"ans":1,"exp":"กลยุทธ์เด่นดีที่สุดเสมอในทุกกรณีที่คู่แข่งอาจเลือก"},{"id":"q_tft","tags":["boba","coffee","general"],"q":"ทำไมคู่แข่งแบบ 'ตาต่อตา' ถึงกระตุ้นให้คงราคา?","opts":["ช่วยลดต้นทุนลับๆ","ถ้าลดราคาวันนี้ พรุ่งนี้จะโดนเอาคืน","คงราคาตลอดไปไม่เคยลด"],"ans":1,"exp":"เกมทำซ้ำมีบทลงโทษในวันถัดไป ทำให้การหักหลังระยะยาวไม่คุ้ม"},{"id":"q_asym","tags":["chicken"],"q":"ในสงครามราคา คู่แข่งได้ +22 แต่คุณได้ +12 นี่คือแนวคิดใด?","opts":["ผลตอบแทนไม่สมมาตร","โชคล้วนๆ","เกมผลรวมเป็นศูนย์"],"ans":0,"exp":"ต้นทุนที่ไม่เท่ากันทำให้ตารางผลตอบแทนไม่สมมาตร"},{"id":"q_loyalty","tags":["coffee"],"q":"โบนัสลูกค้าประจำ +$36 เมื่อคงราคาในร้านกาแฟส่งผลอย่างไร?","opts":["คู่แข่งหายไป","คงราคาอาจกลายเป็นกลยุทธ์เด่นและย้าย NE","สงครามราคาได้กำไรคูณสอง"],"ans":1,"exp":"รางวัลความภักดีเปลี่ยนแรงจูงใจและย้ายดุลยภาพไป (คง, คง) ได้"},{"id":"q_shock","tags":["ramen"],"q":"คืนเทศกาล (คง/คง +105) และ (ลด/ลด +15) เป็น NE ทั้งคู่ สิ่งสำคัญคืออะไร?","opts":["ความไว้ใจและการประสานงาน","ลดราคาแบบไม่คิด","โยนเหรียญอย่างเดียว"],"ans":0,"exp":"นี่คือเกมประสานงาน (Stag Hunt): ไว้ใจกันจะได้ผลลัพธ์สูงสุด"},{"id":"q_mixed","tags":["master","general"],"q":"จะรับมือกับ AI ปรับตัวที่อ่านนิสัยคุณได้อย่างไร?","opts":["คงราคาทุกตา","ใช้กลยุทธ์ผสมให้เดายาก","ลดราคาทุกตา"],"ans":1,"exp":"การสลับอย่างคาดเดาไม่ได้ทำให้ AI ทำนายพลาดบ่อยขึ้น"},{"id":"q_endgame","tags":["master","general"],"q":"ทำไมคู่แข่งเก่งๆ มักลดราคาในวันสุดท้ายของแมตช์?","opts":["ไม่มีวันพรุ่งนี้ให้แก้แค้น (End-Game Effect)","ลืมกติกา","วันแรกแพ้เสมอ"],"ans":0,"exp":"เมื่อไม่เหลือรอบถัดไป ผลลงโทษในอนาคตจะหมดไป"}],"close":"ปิด","offlineNote":"โหมด 2D เบา (Three.js ต้องใช้อินเทอร์เน็ต)","playAgainMaster":"แก้มือบอส"},"vi":{"langName":"Tiếng Việt","title":"Rival Street","subtitle":"Ông Trùm Lý Thuyết Trò Chơi","tagline":"Quản lý quán khối 3D, đấu trí đối thủ và nắm vững Lý Thuyết Trò Chơi!","deviceLabel":"Chọn thiết bị","deviceMobile":"Điện thoại","deviceMobileHint":"Dọc • Chạm","devicePC":"Máy tính / PC","devicePCHint":"Rộng • Phím tắt","shopLabel":"Chọn chủ đề quán","rivalLabel":"Chọn AI đối thủ","modeStandard":"Mùa 5 ngày","modeMaster":"Chế độ Cao thủ (AI thích ứng)","weeksLabel":"Độ dài trận","weekUnit":"{n} Tuần","weeksUnit":"{n} Tuần","daysCount":"({d} ngày)","startBtn":"BẮT ĐẦU","continueBtn":"TIẾP TỤC","menuBtn":"Menu","guideBtn":"Cẩm nang","soundOn":"Bật tiếng","soundOff":"Tắt tiếng","resetBtn":"Xóa XP","resetConfirm":"Đặt lại cấp độ, XP và các quán đã mở khóa về Lv. 1?","levelBadge":"Lv. {lv}","xpProgress":"{xp} / {next} XP","xpMax":"{xp} XP (Tối đa)","unlockAt":"Mở Lv. {lv}","unlockMasterHint":"Đạt Lv. 4 ({next} XP) qua các ván chơi & câu hỏi để mở khóa AI thích ứng!","unlockShopHint":"Cần thêm {need} XP để mở khóa {shop}!","locked":"Đã khóa","dayLabel":"Ngày {d}/{total}","weekLabel":"Tuần {w}/{total}","you":"Bạn","rival":"Đối thủ","holdPrice":"Giữ giá","slashPrice":"Phá giá","holdSub":"Hợp tác","slashSub":"Cạnh tranh","nextDay":"Ngày tiếp","seeResults":"Xem kết quả","matrixTitle":"Ma trận lợi ích trực tiếp","matrixSub":"Lợi nhuận hôm nay (Xanh = Bạn, Đỏ = Đối thủ)","matrixRivalCol":"Lựa chọn đối thủ","matrixYouRow":"Lựa chọn bạn","neBadge":"NE","domBadge":"DOM","neTip":"Cân bằng Nash: Không ai có lợi nếu tự ý đổi chiến lược một mình.","domTip":"Chiến lược trội: Luôn lời hơn bất kể đối thủ chọn gì.","cellCC":"Cùng giữ giá: Bảo vệ biên lợi nhuận, chia đều khách.","cellCD":"Bạn giữ, đối thủ phá: Khách kéo hết sang quán đối thủ!","cellDC":"Bạn phá, đối thủ giữ: Bạn hốt phần lớn khách hôm nay!","cellDD":"Chiến tranh giá: Đông khách nhưng biên lời mỏng dính!","choosingPrompt":"Chọn giá hôm nay! Quan sát ma trận trước khi bấm.","outcomeCC":"Cùng giữ giá! Bạn {p}, Đối thủ {r}. Lời ổn định.","outcomeCD":"Bị hớt tay trên! Bạn {p}, Đối thủ {r}.","outcomeDC":"Trúng lớn! Bạn phá giá khi đối thủ giữ. Bạn {p}, Đối thủ {r}.","outcomeDD":"Chiến tranh giá! Cả hai cùng phá. Bạn {p}, Đối thủ {r}.","neHitNote":"Đúng điểm Cân bằng Nash — tự đổi một mình sẽ không tốt hơn.","pdTrapNote":"Song đề tù nhân: Cùng hợp tác lời hơn, nhưng nỗi sợ kéo cả hai vào phá giá!","stagNote":"Trò chơi phối hợp! Có 2 Cân bằng Nash — tin tưởng nhau sẽ trúng lớn.","loyaltyShiftedNote":"Uy tín đổi luật chơi! Khách quen giúp Giữ giá lời hơn Phá giá.","asymmetricNote":"Chi phí bất đối xứng! Chiến tranh giá làm bạn đau hơn đối thủ.","lossNote":"Lỗ vốn! Phá giá trong sự kiện này sẽ bị âm tiền.","keyHintPC":"Phím tắt: [1] Giữ • [2] Phá • [Space] Tiếp","loyaltyLabel":"Khách quen","loyaltyBonus":"Thưởng giữ giá: +${b}","rivalLoyaltyBonus":"Đối thủ +${b}","eventLabel":"Tối nay","historyLabel":"Lịch sử","adaptLabel":"AI đoán bài","adaptHint":"Mức độ AI đọc vị thói quen của bạn","profitRace":"Tổng lợi nhuận","leading":"Đang dẫn +${diff}","trailing":"Đang kém +${diff}","tied":"Hòa nhau!","weekCheckpointTitle":"Hết tuần {w}!","weekProfitSummary":"Lợi nhuận tuần: Bạn {p} vs Đối thủ {r}","totalSoFar":"Tổng hiện tại: Bạn {p} vs Đối thủ {r}","nextWeekBtn":"Bắt đầu tuần {w}","seasonDoneTitle":"Kết thúc mùa!","masterDoneTitle":"Kết thúc trận!","youWin":"Bạn thắng!","rivalWins":"Đối thủ thắng!","drawGame":"Hòa!","statCoop":"Tỷ lệ giữ giá bạn","statRivalCoop":"Tỷ lệ đối thủ","statNE":"Ván đạt NE","statMutual":"Cùng giữ giá","xpEarnedTitle":"XP nhận được","xpBase":"Hoàn thành trận","xpEff":"Vượt mốc Nash","xpWin":"Lợi nhuận cao hơn","xpCoopBonus":"Hợp tác thông minh","xpQuiz":"Kiểm tra chiến lược","levelUpBanner":"LÊN CẤP! Đạt Lv. {lv} — Đã mở {shop}!","levelUpMaster":"LÊN CẤP! Lv. 4 — Mở Ramen & Chế độ Cao thủ AI thích ứng!","quizTitle":"Câu hỏi chiến lược (+60 XP/câu)","quizSub":"Trả lời đúng để lên cấp nhanh hơn!","quizCorrect":"Chính xác! +{xp} XP","quizWrong":"Chưa đúng — lý do là:","quizDoneBtn":"Nhận XP & Tiếp","playAgainBtn":"Chơi lại","switchShopBtn":"Đổi quán / Chế độ","readInsightLabel":"Nhận xét của AI về lối chơi:","insightCoop":"Quá hiền lành — AI bắt bài và phá giá khai thác bạn!","insightDefector":"Thích phá giá — AI cũng đáp trả cứng rắn để giữ lợi nhuận.","insightTFT":"Biết trả đũa (TFT) — bạn khiến AI phải tôn trọng hợp tác!","insightMixed":"Cao thủ thực thụ! Bạn khó đoán khiến AI đọc bài cực thấp!","insightAlt":"Đổi nhịp đều đặn — AI đã bắt được chu kỳ của bạn!","shops":{"boba":{"name":"Quán Trà Sữa","tag":"Song đề tù nhân","desc":"Ma trận 2×2 đối xứng. Học Chiến lược trội & Cân bằng Nash."},"chicken":{"name":"Quán Gà Rán","tag":"Chi phí bất đối xứng","desc":"Dầu tươi đắt hơn! Chiến tranh giá hại bạn hơn đối thủ."},"coffee":{"name":"Quầy Cà Phê","tag":"Khách quen & Uy tín","desc":"Giữ giá tích điểm khách quen và dịch chuyển Cân bằng Nash!"},"ramen":{"name":"Ramen Chợ Đêm","tag":"Biến động thị trường","desc":"Sự kiện ngẫu nhiên đổi ma trận: khan hàng, mưa, du khách & lễ hội!"}},"rivals":{"friendly":{"name":"Hàng xóm tốt bụng","desc":"Luôn giữ giá hợp tác."},"cutthroat":{"name":"Cá mập phá giá","desc":"Luôn phá giá giành khách."},"tft":{"name":"Ăn miếng trả miếng","desc":"Giữ trước, sau đó chép lại nước đi vừa rồi của bạn."},"random":{"name":"Tung đồng xu","desc":"Ngẫu nhiên 50/50 giữa giữ và phá."},"adaptive":{"name":"Trùm thích ứng","desc":"Học thói quen của bạn để vượt mặt về lợi nhuận!"}},"events":{"normal":{"name":"Đêm quang đãng","desc":"Khách và chi phí bình thường."},"spike":{"name":"Khan hiếm nguyên liệu","desc":"Giá tăng vọt! Phá giá sẽ bị lỗ."},"tourist":{"name":"Sóng du khách","desc":"Phố đông nghẹt! Lợi nhuận tăng vọt."},"rain":{"name":"Mưa phùn","desc":"Ít khách đi lại. Phá giá bị âm tiền."},"festival":{"name":"Lễ hội đêm","desc":"Hai Cân bằng Nash! Cùng giữ giá trúng đậm."}},"guideTitle":"Cẩm nang Lý thuyết trò chơi","guideCards":[{"t":"Song đề tù nhân","b":"Cùng giữ giá lời hơn, nhưng ai cũng sợ thiệt nên cả hai sa vào phá giá."},{"t":"Chiến lược trội","b":"Nước đi luôn tốt hơn bất kể đối thủ làm gì (nhãn DOM)."},{"t":"Cân bằng Nash (NE)","b":"Ô mà không bên nào muốn tự đổi chiến lược một mình (nhãn NE)."},{"t":"Trò chơi lặp & TFT","b":"Chơi nhiều ngày tạo ra sự trả đũa, giúp duy trì hợp tác lâu dài."},{"t":"Bất đối xứng","b":"Khi chi phí khác nhau, bên tốn kém hơn sẽ thiệt nặng khi đấu giá."},{"t":"Uy tín & Khách quen","b":"Thưởng giữ giá ở quán cà phê có thể kéo NE về (Giữ, Giữ)!"},{"t":"Biến động & Stag Hunt","b":"Đêm lễ hội tạo 2 NE — niềm tin mở ra giải thưởng lớn nhất."},{"t":"Chiến lược hỗn hợp","b":"Gặp Trùm Lv. 4, hãy biến hóa khó đoán để không bị đọc vị!"}],"takeawayPd":"Kết luận: Dù hợp tác lời hơn, lợi ích ngắn hạn dễ kéo cả hai vào NE (Phá, Phá).","takeawayTft":"Kết luận: Trong trò chơi lặp, hợp tác với đối thủ TFT có lợi hơn phá giá.","takeawayLoyalty":"Kết luận: Phần thưởng uy tín có thể dịch chuyển hẳn điểm Cân bằng Nash!","takeawayAdaptive":"Kết luận: Không có công thức cố định thắng AI thích ứng — hãy pha trộn nước đi.","quizzes":[{"id":"q_ne","tags":["boba","general"],"q":"Ở Quán Trà Sữa (G/G +50, G/P +10/+80, P/G +80/+10, P/P +25), đâu là Cân bằng Nash?","opts":["(Giữ, Giữ)","(Phá, Phá)","(Giữ, Phá)"],"ans":1,"exp":"Tại (Phá, Phá), tự đổi sang Giữ làm lợi nhuận rớt từ +25 xuống +10."},{"id":"q_dom","tags":["boba","general"],"q":"'Chiến lược trội' trong ma trận nghĩa là gì?","opts":["Luôn thắng đối thủ","Luôn lời hơn bất kể đối thủ chọn gì","Chia đôi lợi nhuận"],"ans":1,"exp":"Nó vượt trội hơn lựa chọn khác trước mọi phản ứng của đối thủ."},{"id":"q_tft","tags":["boba","coffee","general"],"q":"Vì sao đối thủ TFT khuyến khích bạn giữ giá?","opts":["Tự giảm giá vốn","Phá hôm nay sẽ bị trả đũa ngày mai","Không bao giờ phá giá"],"ans":1,"exp":"Trong trò chơi lặp, phản bội gây hậu quả ở các lượt sau."},{"id":"q_asym","tags":["chicken"],"q":"Đấu giá khiến đối thủ lời +22 còn bạn +12. Đây là khái niệm gì?","opts":["Lợi ích bất đối xứng","May mắn thuần túy","Tổng bằng không"],"ans":0,"exp":"Chi phí khác nhau làm ma trận lợi ích bất đối xứng."},{"id":"q_loyalty","tags":["coffee"],"q":"Thưởng khách quen +$36 khi Giữ giá ở quán Cà phê thay đổi gì?","opts":["Xóa sổ đối thủ","Giữ giá thành trội & kéo NE về (Giữ, Giữ)","Phá giá luôn nhân đôi lời"],"ans":1,"exp":"Khuyến khích khách quen làm thay đổi cấu trúc cân bằng."},{"id":"q_shock","tags":["ramen"],"q":"Đêm lễ hội có 2 NE: (Giữ/Giữ +105) và (Phá/Phá +15). Chìa khóa là gì?","opts":["Niềm tin & phối hợp","Cứ phá giá mù quáng","Chỉ tung xu"],"ans":0,"exp":"Đây là trò chơi phối hợp Stag Hunt: tin nhau đạt kết quả cao nhất."},{"id":"q_mixed","tags":["master","general"],"q":"Làm sao đối phó AI thích ứng hay bắt bài bạn?","opts":["Luôn giữ giá","Dùng chiến lược hỗn hợp (khó đoán)","Luôn phá giá"],"ans":1,"exp":"Trộn nước đi giúp giảm độ chính xác dự đoán của AI."},{"id":"q_endgame","tags":["master","general"],"q":"Vì sao đối thủ khôn ngoan hay phá giá ở ngày cuối?","opts":["Không còn ngày mai để trả đũa (Hiệu ứng cuối trận)","Quên luật","Ngày đầu luôn thua"],"ans":0,"exp":"Không còn ván sau nghĩa là hết động lực sợ bị trả thù."}],"close":"Đóng","offlineNote":"Chế độ 2D nhẹ (Three.js cần Internet)","playAgainMaster":"Đấu lại Trùm"},"my":{"langName":"မြန်မာဘာသာ","title":"Rival Street","subtitle":"ဂိမ်းသီအိုရီ သူဌေးလေး","tagline":"3D ဆိုင်လေးဖွင့်ပြီး ပြိုင်ဘက်ကိုအနိုင်ယူရင်း ဂိမ်းသီအိုရီကို လေ့လာပါ!","deviceLabel":"သုံးမည့်စက်ကို ရွေးပါ","deviceMobile":"ဖုန်း","deviceMobileHint":"ထောင်လိုက် • တို့ထိ","devicePC":"ကွန်ပျူတာ / PC","devicePCHint":"မျက်နှာပြင်ကျယ် • ကီးလတ်","shopLabel":"ဆိုင်ပုံစံ ရွေးပါ","rivalLabel":"ပြိုင်ဘက် AI ရွေးပါ","modeStandard":"၅ ရက်ရာသီ","modeMaster":"မာစတာမုဒ် (လိုက်လျော AI)","weeksLabel":"ပြိုင်ပွဲကာလ","weekUnit":"{n} ပတ်","weeksUnit":"{n} ပတ်","daysCount":"({d} ရက်)","startBtn":"စတင်ကစားမည်","continueBtn":"ဆက်သွားမည်","menuBtn":"မီနူး","guideBtn":"လမ်းညွှန်","soundOn":"အသံဖွင့်","soundOff":"အသံပိတ်","resetBtn":"XP ပြန်စမည်","resetConfirm":"အဆင့်၊ XP နှင့် ဖွင့်ထားသောဆိုင်များကို Lv. 1 သို့ ပြန်ချမလား?","levelBadge":"Lv. {lv}","xpProgress":"{xp} / {next} XP","xpMax":"{xp} XP (အမြင့်ဆုံး)","unlockAt":"Lv. {lv} တွင်ဖွင့်","unlockMasterHint":"Lv. 4 ({next} XP) ရောက်အောင် ကစားပြီး မေးခွန်းဖြေ၍ လိုက်လျော AI ကိုဖွင့်ပါ!","unlockShopHint":"{shop} ကိုဖွင့်ရန် {need} XP ထပ်လိုပါသည်!","locked":"ပိတ်ထားသည်","dayLabel":"ရက် {d}/{total}","weekLabel":"ပတ် {w}/{total}","you":"သင်","rival":"ပြိုင်ဘက်","holdPrice":"စျေးထိန်းမည်","slashPrice":"စျေးချမည်","holdSub":"ပူးပေါင်း","slashSub":"ယှဉ်ပြိုင်","nextDay":"နောက်တစ်ရက်","seeResults":"ရလဒ်ကြည့်မည်","matrixTitle":"တိုက်ရိုက် အကျိုးအမြတ်ဇယား","matrixSub":"ယနေ့အမြတ် (အပြာ = သင်၊ အနီ = ပြိုင်ဘက်)","matrixRivalCol":"ပြိုင်ဘက်ရွေးချယ်မှု","matrixYouRow":"သင့်ရွေးချယ်မှု","neBadge":"NE","domBadge":"DOM","neTip":"နက်ရှ် ဟန်ချက် (NE): တစ်ဖက်တည်း ပြောင်းလဲပါက အမြတ်မတိုးပါ။","domTip":"အသာစီးဗျူဟာ (DOM): ပြိုင်ဘက် ဘာရွေးရွေး အမြဲပိုမြတ်သည်။","cellCC":"နှစ်ဦးလုံး စျေးထိန်း: အမြတ်ကောင်းပြီး ဖောက်သည်မျှဝေရရှိသည်။","cellCD":"သင်ထိန်း၊ ပြိုင်ဘက်ချ: ဖောက်သည်များ ပြိုင်ဘက်ဆီ ကုန်သွား!","cellDC":"သင်ချ၊ ပြိုင်ဘက်ထိန်း: ယနေ့ ဖောက်သည်အများစု သင်ရသည်!","cellDD":"စျေးစစ်ပွဲ: လူစည်သော်လည်း အမြတ်နည်းပြီး နှစ်ဦးလုံးထိ!","choosingPrompt":"ယနေ့ စျေးနှုန်းရွေးချယ်ပါ! မနှိပ်ခင် ဇယားကိုကြည့်ပါ။","outcomeCC":"ပူးပေါင်းမှု! သင် {p}၊ ပြိုင်ဘက် {r}။ အမြတ်ကောင်းသည်။","outcomeCD":"စျေးဖြတ်ခံရ! သင် {p}၊ ပြိုင်ဘက် {r}။","outcomeDC":"အနိုင်ရ! သင်စျေးချလိုက်သည်။ သင် {p}၊ ပြိုင်ဘက် {r}။","outcomeDD":"စျေးစစ်ပွဲ! နှစ်ဦးလုံးချ။ သင် {p}၊ ပြိုင်ဘက် {r}။","neHitNote":"နက်ရှ် ဟန်ချက် (NE) သို့ ရောက်ရှိ — တစ်ဦးတည်းပြောင်းလဲလျှင် ပိုမမြတ်နိုင်ပါ။","pdTrapNote":"အကျဉ်းသား အခက်အခဲ: ပူးပေါင်းပါက ပိုမြတ်သော်လည်း စိုးရိမ်စိတ်ကြောင့် စျေးချကြသည်။","stagNote":"ညှိနှိုင်းကစားပွဲ! NE နှစ်ခုရှိပြီး ယုံကြည်မှုရှိမှ အကြီးကြီးမြတ်မည်။","loyaltyShiftedNote":"ဖောက်သည်ယုံကြည်မှုက တွက်ချက်မှုကိုပြောင်းလဲလိုက်ပြီ! စျေးထိန်းခြင်းက ပိုမြတ်လာသည်။","asymmetricNote":"ကုန်ကျစရိတ် မညီမျှ! စျေးစစ်ပွဲက သင့်ကို ပြိုင်ဘက်ထက် ပိုထိစေသည်။","lossNote":"အရှုံးပေါ်နေ! ဤအခြေအနေတွင် စျေးချပါက အမှန်တကယ် ရှုံးပါမည်။","keyHintPC":"ကီးလတ်: [1] စျေးထိန်း • [2] စျေးချ • [Space] ဆက်","loyaltyLabel":"ဖောက်သည်သစ္စာ","loyaltyBonus":"ထိန်းဘောနပ်စ်: +${b}","rivalLoyaltyBonus":"ပြိုင်ဘက် +${b}","eventLabel":"ယနေ့ည","historyLabel":"မှတ်တမ်း","adaptLabel":"AI ခန့်မှန်း","adaptHint":"AI က သင့်အကျင့်ကို ခန့်မှန်းနိုင်မှု","profitRace":"စုစုပေါင်းအမြတ်","leading":"+${diff} အသာရ","trailing":"+${diff} နောက်ကျ","tied":"သရေကျ!","weekCheckpointTitle":"ပတ် {w} ပြီးဆုံး!","weekProfitSummary":"ယခုပတ်အမြတ်: သင် {p} vs ပြိုင်ဘက် {r}","totalSoFar":"စုစုပေါင်း: သင် {p} vs ပြိုင်ဘက် {r}","nextWeekBtn":"ပတ် {w} စမည်","seasonDoneTitle":"ရာသီပြီးဆုံး!","masterDoneTitle":"ပွဲပြီးဆုံး!","youWin":"သင် အနိုင်ရ!","rivalWins":"ပြိုင်ဘက် အနိုင်ရ!","drawGame":"သရေကျ!","statCoop":"သင့်ပူးပေါင်းနှုန်း","statRivalCoop":"ပြိုင်ဘက်နှုန်း","statNE":"NE ကျသည့်အကြိမ်","statMutual":"နှစ်ဦးပူးပေါင်း","xpEarnedTitle":"ရရှိသော XP","xpBase":"ပွဲပြီးဆုံး","xpEff":"NE ထက်ပိုမြတ်","xpWin":"ပြိုင်ဘက်ကိုအနိုင်ရ","xpCoopBonus":"ပူးပေါင်းဆု","xpQuiz":"ဗျူဟာစစ်ဆေး","levelUpBanner":"အဆင့်တက်! Lv. {lv} — {shop} ပွင့်ပြီ!","levelUpMaster":"အဆင့်တက်! Lv. 4 — ရာမင်နှင့် မာစတာ AI ပွင့်ပြီ!","quizTitle":"ဗျူဟာမေးခွန်း (+60 XP/ပုဒ်)","quizSub":"မှန်အောင်ဖြေပြီး မြန်မြန်အဆင့်တက်ပါ!","quizCorrect":"မှန်ကန်သည်! +{xp} XP","quizWrong":"နည်းနည်းလွဲ — အကြောင်းရင်း:","quizDoneBtn":"XP ယူပြီး ဆက်မည်","playAgainBtn":"ထပ်ကစားမည်","switchShopBtn":"ဆိုင် / မုဒ်ပြောင်း","readInsightLabel":"သင့်ကစားပုံအပေါ် AI သုံးသပ်ချက်:","insightCoop":"အလွန်စိတ်ကောင်းရှိ — AI က အခွင့်ကောင်းယူ စျေးချသွားသည်!","insightDefector":"စျေးချကြမ်း — AI လည်း ပြန်လည်စျေးချ ခုခံခဲ့သည်။","insightTFT":"ပြန်လည်တုံ့ပြန်တတ်သူ (TFT) — AI က သင့်ကို လေးစားလာသည်!","insightMixed":"ဗျူဟာဆရာ! ခန့်မှန်းရခက်သဖြင့် AI ဖတ်နိုင်စွမ်းနိမ့်သည်။","insightAlt":"အလှည့်ကျပုံစံ — AI က သင့်အလှည့်ကျပုံကို သိသွားသည်!","shops":{"boba":{"name":"ဘိုဘာလက်ဖက်ရည်","tag":"အကျဉ်းသားအခက်အခဲ","desc":"2×2 ဇယားမှ အသာစီးဗျူဟာနှင့် NE ကို လေ့လာပါ။"},"chicken":{"name":"ကြက်ကြော်ဆိုင်","tag":"ကုန်ကျစရိတ်မညီမျှ","desc":"ဆီဖိုးပိုများ! စျေးစစ်ပွဲက သင့်အမြတ်ကို ပိုထိစေသည်။"},"coffee":{"name":"ကော်ဖီဆိုင်လေး","tag":"ဖောက်သည်သစ္စာ","desc":"စျေးထိန်းပါက ဖောက်သည်ဘောနပ်စ်ရပြီး NE ပြောင်းလဲမည်!"},"ramen":{"name":"ညစျေးရာမင်","tag":"စျေးကွက်အပြောင်းအလဲ","desc":"အဖြစ်အပျက်များက ဇယားကိုပြောင်း: ကုန်ပြတ်၊ မိုး၊ ခရီးသွားနှင့် ပွဲတော်!"}},"rivals":{"friendly":{"name":"စိတ်ကောင်းအိမ်နီးချင်း","desc":"အမြဲ စျေးထိန်းသည်။"},"cutthroat":{"name":"စျေးချမုဆိုး","desc":"အမြဲ စျေးချသည်။"},"tft":{"name":"တစ်လှည့်စီ (TFT)","desc":"ပထမထိန်းပြီး နောက်နေ့ သင့်အတိုင်းလိုက်လုပ်။"},"random":{"name":"အကြွေစေ့ပစ်","desc":"50/50 ကျပန်း စျေးထိန်း/ချသည်။"},"adaptive":{"name":"လိုက်လျောဘော့စ်","desc":"သင့်အကျင့်ကို သင်ယူပြီး ပိုမြတ်ရန် ကြိုးစားသည်။"}},"events":{"normal":{"name":"သာယာသောည","desc":"လူသွားလူလာနှင့် ကုန်ကျစရိတ် ပုံမှန်။"},"spike":{"name":"ကုန်ကြမ်းပြတ်","desc":"ကုန်စျေးတက်! စျေးချပါက အရှုံးပေါ်။"},"tourist":{"name":"ခရီးသွားစည်ကား","desc":"လမ်းပြည့်! အားလုံးအမြတ်များ။"},"rain":{"name":"မိုးဖွဲဖွဲ","desc":"လူနည်း။ စျေးချလျှင် အနုတ်ပြမည်။"},"festival":{"name":"ညစျေးပွဲတော်","desc":"NE နှစ်ခု! ယုံကြည်ပူးပေါင်းပါက အများဆုံးရ။"}},"guideTitle":"ဂိမ်းသီအိုရီ အကျဉ်းချုပ်","guideCards":[{"t":"အကျဉ်းသားအခက်အခဲ","b":"နှစ်ဦးပူးပေါင်းက ပိုမြတ်သော်လည်း စိုးရိမ်စိတ်ကြောင့် စျေးစစ်ပွဲထဲ ကျဆင်းသည်။"},{"t":"အသာစီးဗျူဟာ (DOM)","b":"ပြိုင်ဘက် ဘာရွေးရွေး အမြဲပိုမြတ်သော ရွေးချယ်မှု။"},{"t":"နက်ရှ် ဟန်ချက် (NE)","b":"တစ်ဖက်တည်း ပြောင်းလဲပါက အကျိုးမရှိသော အကွက်။"},{"t":"ထပ်တလဲလဲနှင့် TFT","b":"နေ့စဉ်တွေ့ရသဖြင့် လက်စားချေမှုက ပူးပေါင်းမှုကို တွန်းအားပေးသည်။"},{"t":"မညီမျှအကျိုးအမြတ်","b":"ကုန်ကျစရိတ်မတူပါက စျေးစစ်ပွဲဒဏ် မတူပါ။"},{"t":"ဖောက်သည်သစ္စာ","b":"ကော်ဖီဆိုင်ဘောနပ်စ်က NE ကို (ထိန်း၊ ထိန်း) သို့ ရွှေ့နိုင်သည်။"},{"t":"ပွဲတော်နှင့် Stag Hunt","b":"ပွဲတော်တွင် NE နှစ်ခုရှိ၍ ယုံကြည်မှုက အမြင့်ဆုံးရစေသည်။"},{"t":"ရောနှောဗျူဟာ","b":"Lv. 4 ဘော့စ်ကို ခန့်မှန်းရခက်အောင် ရောကစားပါ!"}],"takeawayPd":"အချုပ်: ပူးပေါင်းက ပိုမြတ်သော်လည်း တစ်ကြိမ်တည်းတွင် (ချ၊ ချ) NE သို့ ရောက်တတ်သည်။","takeawayTft":"အချုပ်: ထပ်ခါတလဲလဲ ကစားပွဲတွင် TFT နှင့် ပူးပေါင်းခြင်းက ရေရှည်ပိုမြတ်သည်။","takeawayLoyalty":"အချုပ်: ဂုဏ်သတင်းဘောနပ်စ်သည် နက်ရှ် ဟန်ချက်ကို အမှန်တကယ် ပြောင်းလဲနိုင်!","takeawayAdaptive":"အချုပ်: လိုက်လျော AI ကို ခန့်မှန်းရခက်အောင် ရောနှောဗျူဟာသုံးပါ။","quizzes":[{"id":"q_ne","tags":["boba","general"],"q":"ဘိုဘာဆိုင် (+50/+50, +10/+80, +80/+10, +25/+25) တွင် NE က ဘယ်အကွက်လဲ?","opts":["(ထိန်း၊ ထိန်း)","(ချ၊ ချ)","(ထိန်း၊ ချ)"],"ans":1,"exp":"(ချ၊ ချ) တွင် တစ်ဖက်တည်း ထိန်းပါက +25 မှ +10 သို့ လျော့သွားသည်။"},{"id":"q_dom","tags":["boba","general"],"q":"'အသာစီးဗျူဟာ' ဆိုသည်မှာ ဘာလဲ?","opts":["အမြဲနိုင်သောကွက်","ပြိုင်ဘက်ဘာရွေးရွေး အမြဲပိုမြတ်သောကွက်","တူတူခွဲယူခြင်း"],"ans":1,"exp":"ပြိုင်ဘက်၏ မည်သည့်လှုပ်ရှားမှုကိုမဆို ပိုမြတ်သည်။"},{"id":"q_tft","tags":["boba","coffee","general"],"q":"TFT ပြိုင်ဘက်က စျေးထိန်းရန် ဘာကြောင့် တွန်းအားပေးသလဲ?","opts":["စရိတ်လျှော့ပေးလို့","ယနေ့ချပါက မနက်ဖြန် ပြန်ချခံရမည်","ဘယ်တော့မှ မချလို့"],"ans":1,"exp":"ထပ်တလဲလဲပွဲတွင် နောက်ရက်တုံ့ပြန်မှု ရှိလာသည်။"},{"id":"q_asym","tags":["chicken"],"q":"စျေးစစ်ပွဲတွင် ပြိုင်ဘက် +22 ရပြီး သင် +12 သာရခြင်းသည်?","opts":["မညီမျှအကျိုးအမြတ်","ကံကောင်းခြင်း","သုညပေါင်း"],"ans":0,"exp":"ကုန်ကျစရိတ်မတူသဖြင့် ဇယားမညီမျှပါ။"},{"id":"q_loyalty","tags":["coffee"],"q":"ကော်ဖီဆိုင် ထိန်းဘောနပ်စ် +$36 က ဘာပြောင်းလဲစေသလဲ?","opts":["ပြိုင်ဘက်ပျောက်","ထိန်းခြင်းက အသာစီးဖြစ်ပြီး NE ရွှေ့","စျေးစစ်ပွဲ ၂ ဆမြတ်"],"ans":1,"exp":"ဖောက်သည်ဘောနပ်စ်က ဟန်ချက်ကို ပြောင်းလဲနိုင်သည်။"},{"id":"q_shock","tags":["ramen"],"q":"ပွဲတော်ည NE နှစ်ခု (+105 နှင့် +15) တွင် အဓိကက ဘာလဲ?","opts":["ယုံကြည်မှုနှင့် ညှိနှိုင်းမှု","မျက်စိမှိတ်စျေးချ","အကြွေစေ့ပစ်"],"ans":0,"exp":"ယုံကြည်မှုရှိမှ အမြင့်ဆုံးအကွက်ကို ရနိုင်သည်။"},{"id":"q_mixed","tags":["master","general"],"q":"သင့်အကျင့်ကိုဖတ်သော AI ကို ဘယ်လိုရင်ဆိုင်မလဲ?","opts":["အမြဲထိန်း","ရောနှောဗျူဟာ (ခန့်မှန်းရခက်)","အမြဲချ"],"ans":1,"exp":"ပုံစံမတူအောင်ရောကစားခြင်းက AI ခန့်မှန်းမှုကို ခက်ခဲစေသည်။"},{"id":"q_endgame","tags":["master","general"],"q":"နောက်ဆုံးရက်တွင် ပြိုင်ဘက်များ ဘာကြောင့် စျေးချတတ်သလဲ?","opts":["မနက်ဖြန် ပြန်တုံ့ပြန်စရာမရှိ (End-Game)","စည်းကမ်းမေ့လို့","ပထမရက်အမြဲရှုံး"],"ans":0,"exp":"နောက်ဆုံးပွဲတွင် ပြန်လည်အပြစ်ပေးမှု မရှိတော့ပါ။"}],"close":"ပိတ်","offlineNote":"2D မုဒ် (Three.js အင်တာနက်လိုသည်)","playAgainMaster":"ဘော့စ်ထပ်စိန်ခေါ်"}};
+  const LANG_ORDER = ["en", "zh-TW", "id", "th", "vi", "my"];
+  const SHOP_ORDER = ["boba", "chicken", "coffee", "ramen"];
+  const SHOP_ICONS = { boba: "🧋", chicken: "🍗", coffee: "☕", ramen: "🍜" };
+  const SHOP_UNLOCK_LV = { boba: 1, chicken: 2, coffee: 3, ramen: 4 };
+  const LEVEL_XP = [0, 150, 350, 600]; // Lv1=0, Lv2=150, Lv3=350, Lv4=600
+  const RIVAL_ORDER = ["friendly", "cutthroat", "tft", "random"];
+  const RIVAL_ICONS = { friendly: "😊", cutthroat: "🦈", tft: "🪞", random: "🎲", adaptive: "🧠" };
+  const EVENT_ICONS = { normal: "🌙", spike: "📈", tourist: "🧳", rain: "🌧️", festival: "🏮" };
+  const STORAGE_KEY = "rival_street_gt_v1";
+
+  /* ==================== SAFE STORAGE ==================== */
+  function loadProgress() {
+    const def = {
+      xp: 0,
+      level: 1,
+      lang: detectDefaultLang(),
+      device: detectDefaultDevice(),
+      muted: false,
+      gamesPlayed: 0,
+      bestProfits: {}
+    };
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      const merged = Object.assign({}, def, parsed);
+      if (!I18N[merged.lang]) merged.lang = "en";
+      if (merged.device !== "mobile" && merged.device !== "pc") merged.device = detectDefaultDevice();
+      merged.xp = Math.max(0, Number(merged.xp) || 0);
+      merged.level = calcLevel(merged.xp);
+      return merged;
+    } catch (e) {
+      return def;
+    }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        xp: state.xp,
+        level: state.level,
+        lang: state.lang,
+        device: state.device,
+        muted: state.muted,
+        gamesPlayed: state.gamesPlayed,
+        bestProfits: state.bestProfits
+      }));
+    } catch (e) {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function detectDefaultLang() {
+    const nav = (navigator.language || "en").toLowerCase();
+    if (nav.startsWith("zh")) return "zh-TW";
+    if (nav.startsWith("id") || nav.startsWith("ms")) return "id";
+    if (nav.startsWith("th")) return "th";
+    if (nav.startsWith("vi")) return "vi";
+    if (nav.startsWith("my")) return "my";
+    return "en";
+  }
+
+  function detectDefaultDevice() {
+    const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    return (window.innerWidth <= 820 || coarse) ? "mobile" : "pc";
+  }
+
+  function calcLevel(xp) {
+    let lv = 1;
+    for (let i = 1; i < LEVEL_XP.length; i++) {
+      if (xp >= LEVEL_XP[i]) lv = i + 1;
+    }
+    return lv;
+  }
+
+  /* ==================== I18N HELPERS ==================== */
+  function t(key, vars) {
+    const dict = I18N[state.lang] || I18N.en;
+    let val = dict[key];
+    if (val === undefined) val = I18N.en[key];
+    if (typeof val !== "string") return val === undefined ? key : val;
+    if (vars) {
+      Object.keys(vars).forEach((k) => {
+        val = val.split("{" + k + "}").join(String(vars[k]));
+      });
+    }
+    return val;
+  }
+
+  function fmtSigned(n) {
+    return n >= 0 ? ("+$" + n) : ("-$" + Math.abs(n));
+  }
+
+  function fmtMoney(n) {
+    return n >= 0 ? ("$" + n) : ("-$" + Math.abs(n));
+  }
+
+  /* ==================== WEB AUDIO FX ==================== */
+  const AudioFX = {
+    ctx: null,
+    ensure() {
+      if (state.muted) return null;
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { this.ctx = new AC(); } catch (e) { return null; }
+      }
+      if (this.ctx.state === "suspended") {
+        try { this.ctx.resume(); } catch (e) {}
+      }
+      return this.ctx;
+    },
+    tone(freq, dur, type, vol, delay) {
+      const ctx = this.ensure();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + (delay || 0);
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || "triangle";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol || 0.12, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      } catch (e) {}
+    },
+    click() { this.tone(520, 0.06, "sine", 0.08, 0); },
+    hold() { this.tone(523.25, 0.12, "triangle", 0.11, 0); this.tone(659.25, 0.14, "triangle", 0.11, 0.07); },
+    slash() { this.tone(330, 0.09, "sawtooth", 0.07, 0); this.tone(246.94, 0.12, "sawtooth", 0.06, 0.06); },
+    winRound() {
+      this.tone(587.33, 0.10, "triangle", 0.10, 0.12);
+      this.tone(783.99, 0.10, "triangle", 0.10, 0.20);
+      this.tone(1046.5, 0.18, "triangle", 0.11, 0.28);
+    },
+    badRound() {
+      this.tone(261.63, 0.14, "sawtooth", 0.07, 0.12);
+      this.tone(196.0, 0.20, "sawtooth", 0.07, 0.24);
+    },
+    quizOk() {
+      this.tone(659.25, 0.11, "triangle", 0.11, 0);
+      this.tone(880, 0.18, "triangle", 0.12, 0.09);
+    },
+    quizNo() {
+      this.tone(220, 0.18, "square", 0.06, 0);
+    },
+    levelUp() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => this.tone(n, 0.22, "triangle", 0.12, idx * 0.08));
+    }
+  };
+
+  /* ==================== GAME THEORY ENGINE ==================== */
+  function loyaltyBonus(pts) {
+    if (pts >= 30) return 36;
+    if (pts >= 20) return 22;
+    if (pts >= 10) return 9;
+    return 0;
+  }
+
+  function updateLoyalty(pts, move) {
+    if (move === 0) return Math.min(30, pts + 8);
+    return Math.max(0, pts - 10);
+  }
+
+  const RAMEN_EVENTS = {
+    normal:   { p: [[60, 10], [90, 20]], r: [[60, 90], [10, 20]] },
+    spike:    { p: [[45, -5], [55, -15]], r: [[45, 55], [-5, -15]] },
+    tourist:  { p: [[110, 45], [120, 55]], r: [[110, 120], [45, 55]] },
+    rain:     { p: [[35, -10], [50, -5]], r: [[35, 50], [-10, -5]] },
+    festival: { p: [[105, 10], [85, 15]], r: [[105, 85], [10, 15]] }
+  };
+
+  function buildMatrix(shopId, pLoyalty, rLoyalty, eventId) {
+    if (shopId === "boba") {
+      return { p: [[50, 10], [80, 25]], r: [[50, 80], [10, 25]] };
+    }
+    if (shopId === "chicken") {
+      return { p: [[65, 5], [90, 12]], r: [[65, 95], [10, 22]] };
+    }
+    if (shopId === "coffee") {
+      const pb = loyaltyBonus(pLoyalty || 0);
+      const rb = loyaltyBonus(rLoyalty || 0);
+      return {
+        p: [[55 + pb, 12 + pb], [82, 22]],
+        r: [[55 + rb, 82], [12 + rb, 22]]
+      };
+    }
+    if (shopId === "ramen") {
+      const ev = RAMEN_EVENTS[eventId] || RAMEN_EVENTS.normal;
+      return {
+        p: [[ev.p[0][0], ev.p[0][1]], [ev.p[1][0], ev.p[1][1]]],
+        r: [[ev.r[0][0], ev.r[0][1]], [ev.r[1][0], ev.r[1][1]]]
+      };
+    }
+    return { p: [[50, 10], [80, 25]], r: [[50, 80], [10, 25]] };
+  }
+
+  function analyzeMatrix(M) {
+    const p = M.p, r = M.r;
+    const nash = [];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 2; col++) {
+        const pBest = p[row][col] >= p[1 - row][col];
+        const rBest = r[row][col] >= r[row][1 - col];
+        if (pBest && rBest) nash.push([row, col]);
+      }
+    }
+    let pDom = null;
+    if (p[0][0] > p[1][0] && p[0][1] > p[1][1]) pDom = 0;
+    else if (p[1][0] > p[0][0] && p[1][1] > p[0][1]) pDom = 1;
+
+    let rDom = null;
+    if (r[0][0] > r[0][1] && r[1][0] > r[1][1]) rDom = 0;
+    else if (r[0][1] > r[0][0] && r[1][1] > r[1][0]) rDom = 1;
+
+    const mutualCoopBeatsMutualDefect = (p[0][0] > p[1][1] && r[0][0] > r[1][1]);
+    return { nash, pDom, rDom, mutualCoopBeatsMutualDefect };
+  }
+
+  function pickRamenEvent(day, prevEvent) {
+    if (day === 1) return "normal";
+    const pool = ["normal", "spike", "tourist", "rain", "festival"];
+    const filtered = pool.filter((e) => e !== prevEvent);
+    return filtered[Math.floor(Math.random() * filtered.length)];
+  }
+
+  /* ===== ADAPTIVE AI (Online Fictitious Play + Markov + Shadow Value) ===== */
+  function createAdaptiveAI() {
+    return {
+      ewCoop: 0.5,
+      markovC: [1, 1], // counts of player C given prevPlayer = 0,1 (Laplace smoothed)
+      markovT: [2, 2],
+      reactC: [1, 1],  // counts of player C given prevRival = 0,1
+      reactT: [2, 2],
+      lastPredPC: 0.5,
+      predAcc: 0.5,
+      readConfidence: 0.15,
+      altHits: 0,
+      altTotal: 0,
+      retaliationCount: 0,
+      defectsSeenByPlayer: 0,
+      predictPlayerCoop(history) {
+        const n = history.length;
+        if (n === 0) return { pC: 0.52, conf: 0.12 };
+        const last = history[n - 1];
+        const pFreq = this.ewCoop;
+        const pMark = this.markovC[last.p] / this.markovT[last.p];
+        const pReact = this.reactC[last.r] / this.reactT[last.r];
+        let pAlt = pFreq;
+        let altWeight = 0;
+        if (this.altTotal >= 3) {
+          const altRate = this.altHits / this.altTotal;
+          if (altRate > 0.65) {
+            pAlt = (last.p === 0) ? 0.18 : 0.82;
+            altWeight = 0.35;
+          }
+        }
+        // Streak check
+        let streak = 1;
+        for (let i = n - 2; i >= 0 && history[i].p === last.p; i--) streak++;
+        let pStreak = pFreq;
+        let streakW = 0;
+        if (streak >= 3) {
+          pStreak = (last.p === 0) ? 0.78 : 0.22;
+          streakW = 0.22;
+        }
+        const totalW = 0.30 + 0.32 + 0.38 + altWeight + streakW;
+        let pC = (0.30 * pFreq + 0.32 * pMark + 0.38 * pReact + altWeight * pAlt + streakW * pStreak) / totalW;
+        pC = Math.max(0.05, Math.min(0.95, pC));
+        const signal = Math.abs(pC - 0.5) * 2; // 0..1
+        const conf = Math.max(0.08, Math.min(0.98, 0.55 * signal + 0.45 * this.predAcc));
+        return { pC, conf };
+      },
+      observe(prevHistory, pMove, rMove) {
+        // Update prediction hit accuracy
+        const predErr = Math.abs(this.lastPredPC - (pMove === 0 ? 1 : 0));
+        const hit = 1 - predErr;
+        this.predAcc = this.predAcc * 0.72 + hit * 0.28;
+        this.ewCoop = this.ewCoop * 0.78 + (pMove === 0 ? 1 : 0) * 0.22;
+
+        if (prevHistory.length >= 1) {
+          const prev = prevHistory[prevHistory.length - 1];
+          this.markovT[prev.p] += 1;
+          if (pMove === 0) this.markovC[prev.p] += 1;
+
+          this.reactT[prev.r] += 1;
+          if (pMove === 0) this.reactC[prev.r] += 1;
+
+          if (prev.r === 1) {
+            this.defectsSeenByPlayer += 1;
+            if (pMove === 1) this.retaliationCount += 1;
+          }
+          if (prevHistory.length >= 2) {
+            this.altTotal += 1;
+            if (pMove !== prev.p) this.altHits += 1;
+          }
+        }
+      },
+      chooseMove(M, ctx) {
+        const pred = this.predictPlayerCoop(ctx.history);
+        this.lastPredPC = pred.pC;
+        this.readConfidence = pred.conf;
+
+        const pC = pred.pC;
+        const pD = 1 - pC;
+        const euC = pC * M.r[0][0] + pD * M.r[1][0];
+        const euD = pC * M.r[0][1] + pD * M.r[1][1];
+
+        const daysLeft = ctx.totalDays - ctx.day;
+        // Estimate whether player retaliates (TFT-like behavior)
+        const retalRate = this.defectsSeenByPlayer > 0
+          ? (this.retaliationCount / this.defectsSeenByPlayer)
+          : 0.45;
+        const pCoopAfterC = this.reactC[0] / this.reactT[0];
+        const pCoopAfterD = this.reactC[1] / this.reactT[1];
+        const conditionalSwing = Math.max(0, pCoopAfterC - pCoopAfterD);
+
+        // Shadow value of cooperation (only when player shows willingness to reciprocate; drops to 0 on final day = End-Game Effect!)
+        let shadowCoop = 0;
+        if (daysLeft > 0) {
+          const coopGap = Math.max(0, M.r[0][0] - M.r[1][1]);
+          const discount = Math.min(1.6, daysLeft * 0.38);
+          const coopWeight = pC > 0.30 ? Math.min(1, (pC - 0.25) / 0.45) : 0;
+          shadowCoop = coopGap * discount * (0.45 * conditionalSwing + 0.25 * retalRate) * coopWeight;
+          // Also value coffee loyalty future boost if playing coffee!
+          if (ctx.shopId === "coffee" && ctx.rLoyalty < 30 && pC > 0.25) {
+            shadowCoop += Math.min(28, daysLeft * 5.5);
+          }
+        }
+
+        // Winning-relative objective: if AI trails in profit, raise defensive/competitive pressure
+        const gap = ctx.playerTotal - ctx.rivalTotal;
+        const catchupAggro = gap > 10 ? Math.min(26, gap * 0.22) : (gap < -35 ? -4 : 0);
+
+        const valC = euC + shadowCoop;
+        const valD = euD + catchupAggro;
+
+        // Softmax temperature tightens sharply as read confidence grows (punishes predictable habits!)
+        const temp = Math.max(6, 22 - this.readConfidence * 15);
+        const diff = Math.max(-8, Math.min(8, (valC - valD) / temp));
+        let probC = 1 / (1 + Math.exp(-diff));
+        // Dynamic exploration floor: tight when AI has high read confidence, looser when confused
+        const eps = Math.max(0.015, 0.10 - this.readConfidence * 0.09);
+        probC = Math.max(eps, Math.min(1 - eps, probC));
+        return (Math.random() < probC) ? 0 : 1;
+      },
+      getInsightKey(history) {
+        if (!history.length) return "insightMixed";
+        const coopRate = history.filter((h) => h.p === 0).length / history.length;
+        const altRate = this.altTotal > 0 ? this.altHits / this.altTotal : 0;
+        const retalRate = this.defectsSeenByPlayer > 0 ? this.retaliationCount / this.defectsSeenByPlayer : 0;
+        if (coopRate >= 0.78 && retalRate < 0.45) return "insightCoop";
+        if (coopRate <= 0.25) return "insightDefector";
+        if (altRate >= 0.72 && history.length >= 5) return "insightAlt";
+        if (retalRate >= 0.65 && coopRate >= 0.40) return "insightTFT";
+        return "insightMixed";
+      }
+    };
+  }
+
+  function chooseRivalMove(rivalId, M, ctx) {
+    if (rivalId === "friendly") return 0;
+    if (rivalId === "cutthroat") return 1;
+    if (rivalId === "tft") {
+      if (ctx.history.length === 0) return 0;
+      return ctx.history[ctx.history.length - 1].p;
+    }
+    if (rivalId === "random") return Math.random() < 0.5 ? 0 : 1;
+    if (rivalId === "adaptive" && ctx.aiBrain) {
+      return ctx.aiBrain.chooseMove(M, ctx);
+    }
+    return 0;
+  }
+
+  function pickQuizQuestions(shopId, isMaster, count) {
+    const all = t("quizzes");
+    const wantTags = isMaster ? ["master", shopId, "general"] : [shopId, "general"];
+    const prioritized = [];
+    const others = [];
+    all.forEach((q, idx) => {
+      const hit = q.tags.some((tg) => wantTags.includes(tg));
+      if (hit) prioritized.push({ q, idx, score: q.tags.includes(shopId) || (isMaster && q.tags.includes("master")) ? 2 : 1 });
+      else others.push({ q, idx, score: 0 });
+    });
+    // Shuffle lightly within priority buckets
+    prioritized.sort((a, b) => (b.score - a.score) + (Math.random() - 0.5) * 0.8);
+    const chosen = prioritized.slice(0, count).map((x) => x.q);
+    if (chosen.length < count) {
+      chosen.push(...others.slice(0, count - chosen.length).map((x) => x.q));
+    }
+    return chosen;
+  }
+
+  /* ==================== GLOBAL STATE ==================== */
+  const saved = loadProgress();
+  const state = {
+    xp: saved.xp,
+    level: saved.level,
+    lang: saved.lang,
+    device: saved.device,
+    muted: saved.muted,
+    gamesPlayed: saved.gamesPlayed,
+    bestProfits: saved.bestProfits || {},
+
+    selectedShop: "boba",
+    selectedMode: "standard", // "standard" | "master"
+    selectedRival: "tft",
+    selectedWeeks: 1,
+
+    phase: "menu", // menu | choosing | revealing | resolved | weekCheckpoint | results
+    day: 1,
+    totalDays: 5,
+    playerTotal: 0,
+    rivalTotal: 0,
+    weekPlayerTotal: 0,
+    weekRivalTotal: 0,
+    pLoyalty: 0,
+    rLoyalty: 0,
+    eventId: "normal",
+    matrix: null,
+    analysis: null,
+    history: [],
+    lastOutcome: null,
+    aiBrain: null,
+    neHits: 0,
+    mutualHolds: 0,
+
+    matchXpAwarded: false,
+    xpBreakdown: [],
+    totalMatchXp: 0,
+    quizItems: [],
+    quizDone: {},
+    leveledUpMsg: "",
+    activeTooltip: null,
+    rendererType: "none"
+  };
+
+  /* ==================== 3D VOXEL SCENE (THREE.JS r128) ==================== */
+  const Stage = {
+    is3D: false,
+    scene: null,
+    camera: null,
+    renderer: null,
+    clock: null,
+    playerGroup: null,
+    rivalGroup: null,
+    propMats: [],
+    clouds: [],
+    customers: [],
+    particles: [],
+    lanternLights: [],
+    playerSignTex: null,
+    rivalSignTex: null,
+    playerSignCanvas: null,
+    rivalSignCanvas: null,
+    playerSignMat: null,
+    rivalSignMat: null,
+    brainCrystal: null,
+    brainMat: null,
+    hemLight: null,
+    dirLight: null,
+    steamPuffs: [],
+    dragAngle: 0,
+    targetDrag: 0,
+    dragging: false,
+    dragStartX: 0,
+    shakeTime: 0,
+    bounceP: 0,
+    bounceR: 0,
+    popTimerP: 0,
+    popTimerR: 0,
+    popTextP: "",
+    popTextR: "",
+    popNegP: false,
+    popNegR: false,
+    builtShopId: null,
+    builtUpgradeTier: -1,
+    fallbackCtx: null,
+    animId: null,
+    lastTs: 0,
+
+    init() {
+      const glCanvas = document.getElementById("game-canvas");
+      const fbCanvas = document.getElementById("fallback-canvas");
+      if (typeof THREE !== "undefined") {
+        try {
+          const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: false });
+          renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+          renderer.outputEncoding = THREE.sRGBEncoding;
+          this.renderer = renderer;
+          this.scene = new THREE.Scene();
+          this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 120);
+          this.clock = new THREE.Clock();
+          this.is3D = true;
+          state.rendererType = "3d";
+          glCanvas.classList.remove("hidden");
+          fbCanvas.classList.add("hidden");
+          document.getElementById("offline-chip").classList.add("hidden");
+
+          this.buildWorld();
+          this.buildShops("boba", 0);
+          this.buildCustomers();
+          this.bindPointer(glCanvas);
+          this.applyDevicePerf();
+          this.resize();
+          this.startLoop();
+          return;
+        } catch (err) {
+          // Fallback to 2D voxel canvas if WebGL fails
+        }
+      }
+      this.is3D = false;
+      state.rendererType = "2d";
+      glCanvas.classList.add("hidden");
+      fbCanvas.classList.remove("hidden");
+      const offChip = document.getElementById("offline-chip");
+      offChip.textContent = t("offlineNote");
+      offChip.classList.remove("hidden");
+      this.fallbackCtx = fbCanvas.getContext("2d");
+      this.buildFallbackCustomers();
+      this.resize();
+      this.startLoop();
+    },
+
+    bindPointer(el) {
+      el.addEventListener("pointerdown", (e) => {
+        this.dragging = true;
+        this.dragStartX = e.clientX;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!this.dragging) return;
+        const dx = e.clientX - this.dragStartX;
+        this.dragStartX = e.clientX;
+        this.targetDrag = Math.max(-0.34, Math.min(0.34, this.targetDrag - dx * 0.004));
+      });
+      const stop = () => { this.dragging = false; };
+      window.addEventListener("pointerup", stop);
+      window.addEventListener("pointercancel", stop);
+    },
+
+    applyDevicePerf() {
+      if (!this.is3D || !this.renderer) return;
+      const dpr = state.device === "mobile"
+        ? Math.min(window.devicePixelRatio || 1, 1.5)
+        : Math.min(window.devicePixelRatio || 1, 2);
+      this.renderer.setPixelRatio(dpr);
+      if (this.dirLight) {
+        const mapSz = state.device === "mobile" ? 512 : 1024;
+        if (this.dirLight.shadow.mapSize.width !== mapSz) {
+          this.dirLight.shadow.mapSize.width = mapSz;
+          this.dirLight.shadow.mapSize.height = mapSz;
+          if (this.dirLight.shadow.map) {
+            this.dirLight.shadow.map.dispose();
+            this.dirLight.shadow.map = null;
+          }
+        }
+      }
+      this.resize();
+    },
+
+    resize() {
+      const wrap = document.getElementById("scene-wrap");
+      const w = Math.max(100, wrap.clientWidth || window.innerWidth);
+      const h = Math.max(100, wrap.clientHeight || window.innerHeight);
+      if (this.is3D && this.renderer && this.camera) {
+        this.renderer.setSize(w, h, false);
+        this.camera.aspect = w / h;
+        if (state.device === "mobile") {
+          this.camera.fov = w / h < 1.1 ? 45 : 38;
+        } else {
+          this.camera.fov = 37;
+        }
+        this.camera.updateProjectionMatrix();
+      } else {
+        const fbCanvas = document.getElementById("fallback-canvas");
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        fbCanvas.width = Math.round(w * dpr);
+        fbCanvas.height = Math.round(h * dpr);
+        if (this.fallbackCtx) this.fallbackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    },
+
+    mkBox(w, h, d, color, x, y, z, cast, recv, matOpts) {
+      const g = new THREE.BoxGeometry(w, h, d);
+      const opts = Object.assign({ color: color }, matOpts || {});
+      const m = new THREE.MeshLambertMaterial(opts);
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(x || 0, y || 0, z || 0);
+      mesh.castShadow = cast !== false;
+      mesh.receiveShadow = recv !== false;
+      return mesh;
+    },
+
+    disposeGroup(grp) {
+      if (!grp) return;
+      const disposedMats = new Set();
+      grp.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+        mats.forEach((mat) => {
+          if (disposedMats.has(mat)) return;
+          if (mat === this.playerSignMat || mat === this.rivalSignMat || mat === this.brainMat) return;
+          disposedMats.add(mat);
+          if (mat.map) mat.map.dispose();
+          mat.dispose();
+        });
+      });
+      this.scene.remove(grp);
+    },
+
+    buildWorld() {
+      const s = this.scene;
+      s.background = new THREE.Color(0x88d4ff);
+      s.fog = new THREE.Fog(0xb6e6ff, 26, 56);
+
+      // Lights (r128 classic units)
+      const hem = new THREE.HemisphereLight(0xf6fbff, 0x7cb368, 0.88);
+      s.add(hem);
+      this.hemLight = hem;
+
+      const dir = new THREE.DirectionalLight(0xfff5de, 0.92);
+      dir.position.set(10, 18, 12);
+      dir.castShadow = true;
+      dir.shadow.camera.left = -13;
+      dir.shadow.camera.right = 13;
+      dir.shadow.camera.top = 13;
+      dir.shadow.camera.bottom = -13;
+      dir.shadow.camera.near = 2;
+      dir.shadow.camera.far = 45;
+      dir.shadow.mapSize.width = 1024;
+      dir.shadow.mapSize.height = 1024;
+      dir.shadow.bias = -0.0008;
+      s.add(dir);
+      this.dirLight = dir;
+
+      // Ground grass slabs
+      s.add(this.mkBox(44, 1.0, 40, 0x7ed957, 0, -0.52, -2, false, true));
+      // Raised sidewalks
+      s.add(this.mkBox(11.0, 0.24, 30, 0xe8e2d5, -7.2, 0.10, 0, false, true));
+      s.add(this.mkBox(11.0, 0.24, 30, 0xe8e2d5, 7.2, 0.10, 0, false, true));
+      // Curbs
+      s.add(this.mkBox(0.28, 0.26, 30, 0xc7c0b3, -1.78, 0.11, 0, true, true));
+      s.add(this.mkBox(0.28, 0.26, 30, 0xc7c0b3, 1.78, 0.11, 0, true, true));
+      // Road asphalt
+      s.add(this.mkBox(3.4, 0.08, 30, 0x4b5563, 0, 0.01, 0, false, true));
+      // Crosswalk stripes at z = 0
+      for (let i = -2; i <= 2; i++) {
+        s.add(this.mkBox(0.36, 0.03, 1.3, 0xf8fafc, i * 0.62, 0.06, 0.0, false, true));
+      }
+      // Dashed lane centerlines
+      for (let z = -12; z <= 12; z += 2.2) {
+        if (Math.abs(z) < 1.8) continue;
+        s.add(this.mkBox(0.16, 0.03, 0.9, 0xfef08a, 0, 0.06, z, false, true));
+      }
+
+      // Trees (Crossy Road stacked cubes)
+      const treePos = [
+        [-6.9, -4.6], [-2.5, -5.8], [-7.4, 4.4], [-2.9, 5.6],
+        [6.9, -4.5], [2.6, -5.8], [7.4, 4.6], [2.9, 5.5]
+      ];
+      treePos.forEach((tp, idx) => {
+        const tg = new THREE.Group();
+        tg.add(this.mkBox(0.45, 1.25, 0.45, 0x8b5a2b, 0, 0.82, 0));
+        const greens = [0x38b000, 0x70e000, 0x52b788];
+        const c1 = greens[idx % greens.length];
+        tg.add(this.mkBox(1.5, 1.0, 1.5, c1, 0, 1.75, 0));
+        tg.add(this.mkBox(1.1, 0.7, 1.1, 0x9ef01a, 0, 2.5, 0));
+        tg.position.set(tp[0], 0, tp[1]);
+        s.add(tg);
+      });
+
+      // Streetlights
+      const lampPos = [[-2.05, -2.5], [2.05, 2.5]];
+      lampPos.forEach((lp) => {
+        s.add(this.mkBox(0.16, 3.0, 0.16, 0x334155, lp[0], 1.7, lp[1]));
+        const armDir = lp[0] < 0 ? 0.35 : -0.35;
+        s.add(this.mkBox(0.7, 0.14, 0.16, 0x334155, lp[0] + armDir, 3.15, lp[1]));
+        s.add(this.mkBox(0.32, 0.2, 0.32, 0xfef08a, lp[0] + armDir * 1.4, 3.02, lp[1], false, false, { emissive: 0xfde047, emissiveIntensity: 0.7 }));
+      });
+
+      // Cute parked voxel scooter on left sidewalk!
+      const scoot = new THREE.Group();
+      scoot.add(this.mkBox(0.42, 0.32, 0.92, 0x38bdf8, 0, 0.56, 0));
+      scoot.add(this.mkBox(0.38, 0.18, 0.44, 0x334155, 0, 0.78, -0.14)); // seat
+      scoot.add(this.mkBox(0.36, 0.55, 0.18, 0x0ea5e9, 0, 0.85, 0.38)); // stem
+      scoot.add(this.mkBox(0.66, 0.08, 0.10, 0x1e293b, 0, 1.15, 0.38)); // handlebar
+      scoot.add(this.mkBox(0.18, 0.32, 0.32, 0x0f172a, 0, 0.36, -0.32)); // rear wheel
+      scoot.add(this.mkBox(0.18, 0.32, 0.32, 0x0f172a, 0, 0.36, 0.34)); // front wheel
+      scoot.add(this.mkBox(0.18, 0.14, 0.10, 0xfef08a, 0, 0.95, 0.48, false, false, { emissive: 0xfde047, emissiveIntensity: 0.4 })); // headlight
+      scoot.position.set(-2.5, 0.02, 2.7);
+      scoot.rotation.y = 0.25;
+      s.add(scoot);
+
+      // Background pastel voxel skyline buildings
+      const bldData = [
+        [-8.5, -10.5, 3.6, 5.2, 2.6, 0xffccd5],
+        [-4.5, -11.2, 3.0, 6.4, 2.6, 0xcdeac0],
+        [0.0,  -12.5, 4.0, 4.6, 2.6, 0xfff3b0],
+        [4.8,  -11.0, 3.2, 6.8, 2.6, 0xbde0fe],
+        [8.6,  -10.2, 3.5, 4.9, 2.6, 0xe2cfea]
+      ];
+      bldData.forEach((b) => {
+        s.add(this.mkBox(b[2], b[3], b[4], b[5], b[0], b[3] / 2 - 0.1, b[1], false, true));
+        // Tiny pixel windows
+        for (let wy = 1.4; wy < b[3] - 0.8; wy += 1.2) {
+          for (let wx = -0.8; wx <= 0.8; wx += 0.8) {
+            s.add(this.mkBox(0.42, 0.48, 0.1, 0xfef9c3, b[0] + wx, wy, b[1] + b[4] / 2 + 0.04, false, false, { emissive: 0xfde68a, emissiveIntensity: 0.25 }));
+          }
+        }
+      });
+
+      // Drifting voxel clouds
+      const cloudPos = [[-7, 8.2, -9], [1.5, 9.0, -10], [8.5, 7.6, -8]];
+      this.clouds = cloudPos.map((cp) => {
+        const cg = new THREE.Group();
+        cg.add(this.mkBox(2.4, 0.7, 1.3, 0xffffff, 0, 0, 0, false, false));
+        cg.add(this.mkBox(1.4, 0.7, 1.1, 0xffffff, -0.3, 0.55, 0, false, false));
+        cg.add(this.mkBox(0.9, 0.5, 0.9, 0xffffff, 0.6, 0.45, 0.1, false, false));
+        cg.position.set(cp[0], cp[1], cp[2]);
+        s.add(cg);
+        return cg;
+      });
+
+      // Reusable sign canvas textures
+      this.playerSignCanvas = document.createElement("canvas");
+      this.playerSignCanvas.width = 256;
+      this.playerSignCanvas.height = 96;
+      this.playerSignTex = new THREE.CanvasTexture(this.playerSignCanvas);
+      this.playerSignMat = new THREE.MeshBasicMaterial({ map: this.playerSignTex });
+
+      this.rivalSignCanvas = document.createElement("canvas");
+      this.rivalSignCanvas.width = 256;
+      this.rivalSignCanvas.height = 96;
+      this.rivalSignTex = new THREE.CanvasTexture(this.rivalSignCanvas);
+      this.rivalSignMat = new THREE.MeshBasicMaterial({ map: this.rivalSignTex });
+
+      this.brainMat = new THREE.MeshLambertMaterial({
+        color: 0x38bdf8,
+        emissive: 0x4f46e5,
+        emissiveIntensity: 0.6
+      });
+
+      this.updateSignTexture(this.playerSignCanvas, this.playerSignTex, "BOBA", "#2563eb", "#ffffff");
+      this.updateSignTexture(this.rivalSignCanvas, this.rivalSignTex, "RIVAL", "#e11d48", "#ffffff");
+    },
+
+    updateSignTexture(canvas, tex, text, bg, fg) {
+      if (!canvas || !tex) return;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, canvas.width - 8, canvas.height - 8);
+      ctx.fillStyle = fg;
+      ctx.font = "900 42px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+      tex.needsUpdate = true;
+    },
+
+    setShopMood(shopId) {
+      if (!this.is3D) return;
+      const isNight = shopId === "ramen";
+      if (isNight) {
+        this.scene.background = new THREE.Color(0x161f38);
+        this.scene.fog.color.setHex(0x1e2848);
+        this.hemLight.color.setHex(0x94a3d8);
+        this.hemLight.groundColor.setHex(0x3a2d45);
+        this.hemLight.intensity = 0.68;
+        this.dirLight.color.setHex(0xffd7a8);
+        this.dirLight.intensity = 0.72;
+      } else {
+        this.scene.background = new THREE.Color(0x88d4ff);
+        this.scene.fog.color.setHex(0xb6e6ff);
+        this.hemLight.color.setHex(0xf6fbff);
+        this.hemLight.groundColor.setHex(0x7cb368);
+        this.hemLight.intensity = 0.88;
+        this.dirLight.color.setHex(0xfff5de);
+        this.dirLight.intensity = 0.92;
+      }
+    },
+
+    buildSingleShop(shopId, isRival, upgradeTier) {
+      const grp = new THREE.Group();
+      const palettes = {
+        boba:    isRival ? { wall: 0xf1f5f9, trim: 0x0ea5e9, stripeA: 0x38bdf8, stripeB: 0xffffff, base: 0x94a3b8 } : { wall: 0xfff7ed, trim: 0xf472b6, stripeA: 0xf472b6, stripeB: 0xffffff, base: 0xfbcfe8 },
+        chicken: isRival ? { wall: 0xfef2f2, trim: 0x7c3aed, stripeA: 0x8b5cf6, stripeB: 0xfef08a, base: 0x6d28d9 } : { wall: 0xfffbeb, trim: 0xea580c, stripeA: 0xef4444, stripeB: 0xfde047, base: 0xb91c1c },
+        coffee:  isRival ? { wall: 0x4b5563, trim: 0xd97706, stripeA: 0xb45309, stripeB: 0xfef3c7, base: 0x334155 } : { wall: 0x78350f, trim: 0x15803d, stripeA: 0x16a34a, stripeB: 0xfef9c3, base: 0x451a03 },
+        ramen:   isRival ? { wall: 0x1e293b, trim: 0x0d9488, stripeA: 0x0f766e, stripeB: 0xfbbf24, base: 0x0f172a } : { wall: 0x3b2f2f, trim: 0xdc2626, stripeA: 0xb91c1c, stripeB: 0x1e3a8a, base: 0x1f2937 }
+      };
+      const pal = palettes[shopId] || palettes.boba;
+
+      // Foundation + Main stall box
+      grp.add(this.mkBox(3.1, 0.25, 3.6, pal.base, 0, 0.34, 0));
+      grp.add(this.mkBox(2.7, 2.35, 3.2, pal.wall, 0, 1.62, 0));
+      // Roof cap
+      grp.add(this.mkBox(3.0, 0.32, 3.5, pal.trim, 0, 2.95, 0));
+
+      // Front counter facing road (+x for player shop, -x for rival)
+      const face = isRival ? -1 : 1;
+      grp.add(this.mkBox(0.65, 0.9, 2.4, pal.trim, face * 1.48, 0.92, 0));
+      grp.add(this.mkBox(0.75, 0.14, 2.6, 0xfef3c7, face * 1.52, 1.42, 0));
+      // Service window cutout visual
+      grp.add(this.mkBox(0.12, 1.0, 2.1, shopId === "ramen" ? 0xfde68a : 0x1e293b, face * 1.38, 1.98, 0, false, false, shopId === "ramen" ? { emissive: 0xf59e0b, emissiveIntensity: 0.55 } : {}));
+
+      // Striped Crossy Road awning
+      for (let i = -2; i <= 2; i++) {
+        const col = (Math.abs(i) % 2 === 0) ? pal.stripeA : pal.stripeB;
+        const awn = this.mkBox(1.05, 0.16, 0.62, col, face * 1.72, 2.52, i * 0.62);
+        awn.rotation.z = face * -0.32;
+        grp.add(awn);
+      }
+
+      // Signboard above roof facing camera (+z)
+      const signGeo = new THREE.BoxGeometry(2.5, 0.85, 0.18);
+      const sideMat = new THREE.MeshLambertMaterial({ color: pal.trim });
+      const frontMat = isRival ? this.rivalSignMat : this.playerSignMat;
+      const signMesh = new THREE.Mesh(signGeo, [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat]);
+      signMesh.position.set(0, 3.58, 0.95);
+      signMesh.castShadow = true;
+      grp.add(signMesh);
+
+      // Theme-specific ROOF SCULPTURE!
+      if (shopId === "boba") {
+        // Giant Voxel Boba Cup
+        const cup = this.mkBox(0.95, 1.15, 0.95, 0xfef3c7, 0, 3.68, -0.3);
+        grp.add(cup);
+        grp.add(this.mkBox(1.04, 0.18, 1.04, isRival ? 0x38bdf8 : 0xf472b6, 0, 4.30, -0.3));
+        // Tapioca pearls strip
+        for (let px = -0.28; px <= 0.28; px += 0.28) {
+          grp.add(this.mkBox(0.18, 0.18, 0.18, 0x1c1917, px, 3.24, 0.22));
+        }
+        const straw = this.mkBox(0.16, 0.9, 0.16, isRival ? 0x0284c7 : 0xec4899, 0.15, 4.65, -0.3);
+        straw.rotation.z = -0.2;
+        grp.add(straw);
+      } else if (shopId === "chicken") {
+        // Giant Voxel Drumstick!
+        grp.add(this.mkBox(0.95, 0.82, 0.95, 0xd97706, -0.22, 3.72, -0.3));
+        grp.add(this.mkBox(0.65, 0.60, 0.65, 0xf59e0b, 0.22, 3.62, -0.3));
+        grp.add(this.mkBox(0.75, 0.22, 0.22, 0xfef3c7, 0.72, 3.60, -0.3));
+        grp.add(this.mkBox(0.24, 0.36, 0.24, 0xfef3c7, 1.12, 3.60, -0.3));
+      } else if (shopId === "coffee") {
+        // Giant Voxel Coffee Mug + handle
+        grp.add(this.mkBox(0.98, 0.92, 0.98, 0xffffff, -0.08, 3.58, -0.3));
+        grp.add(this.mkBox(0.82, 0.12, 0.82, 0x451a03, -0.08, 4.02, -0.3)); // espresso top
+        grp.add(this.mkBox(0.28, 0.56, 0.20, 0xffffff, 0.54, 3.56, -0.3)); // handle
+      } else if (shopId === "ramen") {
+        // Giant Voxel Ramen Bowl + egg + chopsticks!
+        grp.add(this.mkBox(1.38, 0.60, 1.38, isRival ? 0x0f766e : 0xb91c1c, 0, 3.45, -0.3));
+        grp.add(this.mkBox(1.22, 0.12, 1.22, 0xf59e0b, 0, 3.78, -0.3)); // broth
+        grp.add(this.mkBox(0.46, 0.14, 0.46, 0xfef08a, -0.22, 3.87, -0.22)); // noodles
+        grp.add(this.mkBox(0.32, 0.12, 0.32, 0xffffff, 0.3, 3.87, -0.45)); // egg white
+        grp.add(this.mkBox(0.16, 0.14, 0.16, 0xf97316, 0.3, 3.91, -0.45)); // yolk
+        const chop1 = this.mkBox(0.07, 0.07, 1.48, 0xfde68a, -0.14, 3.92, -0.24);
+        chop1.rotation.set(0.18, 0.32, 0);
+        grp.add(chop1);
+        const chop2 = this.mkBox(0.07, 0.07, 1.48, 0xfcd34d, 0.04, 3.92, -0.24);
+        chop2.rotation.set(0.18, 0.24, 0);
+        grp.add(chop2);
+        // Hanging glowing lanterns
+        [-0.95, 0.95].forEach((lz) => {
+          grp.add(this.mkBox(0.38, 0.52, 0.38, isRival ? 0x2dd4bf : 0xff4d4d, face * 2.02, 2.15, lz, false, false, {
+            emissive: isRival ? 0x14b8a6 : 0xff3b30,
+            emissiveIntensity: 0.78
+          }));
+        });
+      }
+
+      // Upgrade props (visible as player progresses or earns cash!)
+      if (upgradeTier >= 1) {
+        // Side stool / umbrella or flag
+        grp.add(this.mkBox(0.45, 0.45, 0.45, pal.stripeA, face * 2.35, 0.44, 1.35));
+        grp.add(this.mkBox(0.12, 1.3, 0.12, 0x334155, face * 2.35, 1.25, 1.35));
+        grp.add(this.mkBox(1.15, 0.18, 1.15, pal.stripeB, face * 2.35, 1.92, 1.35));
+      }
+      if (upgradeTier >= 2) {
+        // Roof glowing marquee bulbs
+        for (let bz = -1.1; bz <= 1.1; bz += 0.55) {
+          grp.add(this.mkBox(0.18, 0.18, 0.18, 0xfde047, face * 1.42, 3.05, bz, false, false, {
+            emissive: 0xfacc15, emissiveIntensity: 0.85
+          }));
+        }
+      }
+      if (upgradeTier >= 3) {
+        // Golden trophy star atop sign!
+        grp.add(this.mkBox(0.44, 0.44, 0.44, 0xfbbf24, 0, 4.22, 0.95, false, false, {
+          emissive: 0xf59e0b, emissiveIntensity: 0.55
+        }));
+      }
+
+      // Master Mode Adaptive AI floating crystal on rival roof
+      if (isRival) {
+        const cryst = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), this.brainMat);
+        cryst.position.set(0, 5.25, 0);
+        cryst.visible = false;
+        grp.add(cryst);
+        this.brainCrystal = cryst;
+      }
+
+      return grp;
+    },
+
+    buildShops(shopId, upgradeTier) {
+      if (!this.is3D) return;
+      this.setShopMood(shopId);
+      if (this.playerGroup) this.disposeGroup(this.playerGroup);
+      if (this.rivalGroup) this.disposeGroup(this.rivalGroup);
+
+      this.playerGroup = this.buildSingleShop(shopId, false, upgradeTier);
+      this.playerGroup.position.set(-4.35, 0, 0);
+      this.scene.add(this.playerGroup);
+
+      this.rivalGroup = this.buildSingleShop(shopId, true, Math.max(0, upgradeTier - 1));
+      this.rivalGroup.position.set(4.35, 0, 0);
+      this.scene.add(this.rivalGroup);
+
+      this.builtShopId = shopId;
+      this.builtUpgradeTier = upgradeTier;
+      this.resetSigns();
+    },
+
+    resetSigns() {
+      const shopShort = { boba: "BOBA", chicken: "CHICKEN", coffee: "COFFEE", ramen: "RAMEN" }[state.selectedShop] || "SHOP";
+      this.updateSignTexture(this.playerSignCanvas, this.playerSignTex, shopShort, "#2563eb", "#ffffff");
+      this.updateSignTexture(this.rivalSignCanvas, this.rivalSignTex, state.selectedMode === "master" ? "BOSS AI" : "RIVAL", "#e11d48", "#ffffff");
+    },
+
+    showDecisionSigns(pMove, rMove) {
+      const pTxt = pMove === 0 ? "HOLD" : "SLASH!";
+      const pBg = pMove === 0 ? "#16a34a" : "#ef4444";
+      const rTxt = rMove === 0 ? "HOLD" : "SLASH!";
+      const rBg = rMove === 0 ? "#16a34a" : "#ef4444";
+      this.updateSignTexture(this.playerSignCanvas, this.playerSignTex, pTxt, pBg, "#ffffff");
+      this.updateSignTexture(this.rivalSignCanvas, this.rivalSignTex, rTxt, rBg, "#ffffff");
+      this.bounceP = 0.55;
+      this.bounceR = 0.55;
+      if (pMove === 1 && rMove === 1) this.shakeTime = 0.35;
+    },
+
+    triggerOutcomeEffects(pMove, rMove, pGain, rGain) {
+      this.showDecisionSigns(pMove, rMove);
+      this.popTextP = fmtSigned(pGain);
+      this.popTextR = fmtSigned(rGain);
+      this.popNegP = pGain < 0;
+      this.popNegR = rGain < 0;
+      this.popTimerP = 1.65;
+      this.popTimerR = 1.65;
+
+      // Customer routing targets!
+      let toPlayerCount = 6;
+      if (pMove === 0 && rMove === 1) toPlayerCount = 2;
+      else if (pMove === 1 && rMove === 0) toPlayerCount = 10;
+      this.customers.forEach((c, idx) => {
+        const goLeft = idx < toPlayerCount;
+        c.targetX = goLeft ? (-2.25 - Math.random() * 0.45) : (2.25 + Math.random() * 0.45);
+        c.targetZ = (Math.random() - 0.5) * 2.8;
+        c.rushTimer = 2.6;
+        c.speed = (pMove === 1 && rMove === 1) ? 4.4 : 2.9;
+      });
+
+      // Spawn 3D voxel coin/spark bursts!
+      if (this.is3D) {
+        this.spawnBurst(-4.2, 3.2, 0.4, pGain >= 0 ? 0xfbbf24 : 0xef4444, Math.min(12, Math.max(4, Math.round(Math.abs(pGain) / 9))));
+        this.spawnBurst(4.2, 3.2, 0.4, rGain >= 0 ? 0xfbbf24 : 0xef4444, Math.min(12, Math.max(4, Math.round(Math.abs(rGain) / 9))));
+      }
+    },
+
+    spawnBurst(x, y, z, color, count) {
+      for (let i = 0; i < count; i++) {
+        const mesh = this.mkBox(0.24, 0.24, 0.14, color, x, y, z, false, false, { emissive: color, emissiveIntensity: 0.35 });
+        this.scene.add(mesh);
+        this.particles.push({
+          mesh,
+          vx: (Math.random() - 0.5) * 3.8,
+          vy: 2.8 + Math.random() * 3.2,
+          vz: (Math.random() - 0.5) * 3.2,
+          life: 1.0 + Math.random() * 0.5
+        });
+      }
+    },
+
+    buildCustomers() {
+      const shirtColors = [0xff6b6b, 0x4ecdc4, 0xffd166, 0xa78bfa, 0x38bdf8, 0xf472b6, 0x34d399, 0xfb923c];
+      const hairColors = [0x1e293b, 0x78350f, 0x451a03, 0x334155];
+      this.customers = [];
+      for (let i = 0; i < 12; i++) {
+        const cg = new THREE.Group();
+        const sc = shirtColors[i % shirtColors.length];
+        const hc = hairColors[i % hairColors.length];
+        cg.add(this.mkBox(0.32, 0.34, 0.22, sc, 0, 0.48, 0)); // torso
+        cg.add(this.mkBox(0.28, 0.28, 0.28, 0xfde6c4, 0, 0.80, 0)); // head
+        cg.add(this.mkBox(0.30, 0.12, 0.30, hc, 0, 0.96, 0)); // hair
+        cg.add(this.mkBox(0.12, 0.24, 0.14, 0x334155, -0.09, 0.19, 0)); // leg L
+        cg.add(this.mkBox(0.12, 0.24, 0.14, 0x334155, 0.09, 0.19, 0)); // leg R
+
+        const startX = (i % 2 === 0 ? -1 : 1) * (0.6 + Math.random() * 1.4);
+        const startZ = -4.2 + (i / 12) * 8.4;
+        cg.position.set(startX, 0.14, startZ);
+        this.scene.add(cg);
+
+        this.customers.push({
+          mesh: cg,
+          phase: Math.random() * Math.PI * 2,
+          patrolDir: Math.random() < 0.5 ? 1 : -1,
+          patrolX: startX,
+          targetX: startX,
+          targetZ: startZ,
+          rushTimer: 0,
+          speed: 1.5 + Math.random() * 0.6
+        });
+      }
+    },
+
+    buildFallbackCustomers() {
+      this.customers = [];
+      for (let i = 0; i < 12; i++) {
+        this.customers.push({
+          x: (i % 2 === 0 ? -1 : 1) * (0.2 + Math.random() * 0.8),
+          z: -3 + (i / 12) * 6,
+          targetX: 0,
+          targetZ: 0,
+          rushTimer: 0,
+          color: ["#ff6b6b", "#4ecdc4", "#ffd166", "#a78bfa", "#38bdf8", "#f472b6"][i % 6],
+          phase: Math.random() * 6.28
+        });
+      }
+    },
+
+    toScreenPos(x, y, z) {
+      if (!this.is3D || !this.camera) return null;
+      const wrap = document.getElementById("scene-wrap");
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (!w || !h) return null;
+      const v = new THREE.Vector3(x, y, z);
+      v.project(this.camera);
+      if (!isFinite(v.x) || !isFinite(v.y)) return null;
+      return {
+        x: (v.x * 0.5 + 0.5) * w,
+        y: (-v.y * 0.5 + 0.5) * h
+      };
+    },
+
+    updateLabels() {
+      const lblYou = document.getElementById("world-badge-you");
+      const lblRival = document.getElementById("world-badge-rival");
+      const lblAdapt = document.getElementById("world-badge-adapt");
+      const popYou = document.getElementById("pop-you");
+      const popRival = document.getElementById("pop-rival");
+
+      if (state.phase === "menu") {
+        lblYou.classList.add("hidden");
+        lblRival.classList.add("hidden");
+        lblAdapt.classList.add("hidden");
+        popYou.classList.add("hidden");
+        popRival.classList.add("hidden");
+        return;
+      }
+
+      const pPos = this.is3D ? this.toScreenPos(-4.35, 4.95, 0.2) : { x: window.innerWidth * 0.27, y: document.getElementById("scene-wrap").clientHeight * 0.28 };
+      const rPos = this.is3D ? this.toScreenPos(4.35, 4.95, 0.2) : { x: window.innerWidth * 0.73, y: document.getElementById("scene-wrap").clientHeight * 0.28 };
+
+      const wrapW = document.getElementById("scene-wrap").clientWidth || window.innerWidth;
+      const clampX = (xv) => Math.max(46, Math.min(wrapW - 46, xv));
+      if (pPos) {
+        lblYou.classList.remove("hidden");
+        lblYou.style.left = clampX(pPos.x) + "px";
+        lblYou.style.top = Math.max(58, pPos.y) + "px";
+        lblYou.textContent = t("you");
+        lblYou.className = "world-badge you";
+        if (state.lastOutcome && state.phase === "resolved") {
+          lblYou.classList.add(state.lastOutcome.pMove === 0 ? "hold" : "slash");
+          lblYou.textContent = state.lastOutcome.pMove === 0 ? ("🤝 " + t("holdPrice")) : ("⚔️ " + t("slashPrice"));
+        }
+      }
+
+      if (rPos) {
+        lblRival.classList.remove("hidden");
+        lblRival.style.left = clampX(rPos.x) + "px";
+        lblRival.style.top = Math.max(58, rPos.y) + "px";
+        lblRival.textContent = t("rival");
+        lblRival.className = "world-badge rival";
+        if (state.lastOutcome && state.phase === "resolved") {
+          lblRival.classList.add(state.lastOutcome.rMove === 0 ? "hold" : "slash");
+          lblRival.textContent = state.lastOutcome.rMove === 0 ? ("🤝 " + t("holdPrice")) : ("⚔️ " + t("slashPrice"));
+        }
+      }
+
+      if (state.selectedMode === "master" && state.aiBrain && rPos) {
+        const pct = Math.round(state.aiBrain.readConfidence * 100);
+        lblAdapt.classList.remove("hidden");
+        lblAdapt.style.left = clampX(rPos.x) + "px";
+        lblAdapt.style.top = Math.max(36, rPos.y - 26) + "px";
+        lblAdapt.textContent = "🧠 " + t("adaptLabel") + " " + pct + "%";
+      } else {
+        lblAdapt.classList.add("hidden");
+      }
+
+      if (this.popTimerP > 0 && pPos) {
+        popYou.classList.remove("hidden");
+        popYou.textContent = this.popTextP;
+        popYou.className = "float-pop " + (this.popNegP ? "neg" : "pos");
+        const lift = (1.65 - this.popTimerP) * 34;
+        popYou.style.left = pPos.x + "px";
+        popYou.style.top = (pPos.y - 18 - lift) + "px";
+        popYou.style.opacity = String(Math.min(1, this.popTimerP * 1.4));
+      } else {
+        popYou.classList.add("hidden");
+      }
+
+      if (this.popTimerR > 0 && rPos) {
+        popRival.classList.remove("hidden");
+        popRival.textContent = this.popTextR;
+        popRival.className = "float-pop " + (this.popNegR ? "neg" : "pos");
+        const lift = (1.65 - this.popTimerR) * 34;
+        popRival.style.left = rPos.x + "px";
+        popRival.style.top = (rPos.y - 18 - lift) + "px";
+        popRival.style.opacity = String(Math.min(1, this.popTimerR * 1.4));
+      } else {
+        popRival.classList.add("hidden");
+      }
+    },
+
+    startLoop() {
+      this.lastTs = performance.now();
+      const tick = (now) => {
+        this.animId = requestAnimationFrame(tick);
+        const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
+        this.lastTs = now;
+        this.update(dt, now / 1000);
+      };
+      this.animId = requestAnimationFrame(tick);
+    },
+
+    update(dt, tSec) {
+      if (this.popTimerP > 0) this.popTimerP = Math.max(0, this.popTimerP - dt);
+      if (this.popTimerR > 0) this.popTimerR = Math.max(0, this.popTimerR - dt);
+
+      if (this.is3D) {
+        this.dragAngle += (this.targetDrag - this.dragAngle) * Math.min(1, dt * 7);
+        const idle = Math.sin(tSec * 0.45) * (state.phase === "menu" ? 0.22 : 0.05);
+        const ang = this.dragAngle + idle;
+        const dist = state.device === "mobile" ? 21.8 : 16.4;
+        const camY = state.device === "mobile" ? 13.8 : 10.6;
+        let sx = 0, sy = 0;
+        if (this.shakeTime > 0) {
+          this.shakeTime = Math.max(0, this.shakeTime - dt);
+          sx = (Math.random() - 0.5) * 0.35;
+          sy = (Math.random() - 0.5) * 0.25;
+        }
+        this.camera.position.set(Math.sin(ang) * dist + sx, camY + sy, Math.cos(ang) * dist);
+        this.camera.lookAt(0, 1.35, 0);
+
+        // Clouds drift
+        this.clouds.forEach((c, idx) => {
+          c.position.x += dt * (0.28 + idx * 0.08);
+          if (c.position.x > 14) c.position.x = -14;
+        });
+
+        // Shop bounces
+        if (this.playerGroup) {
+          if (this.bounceP > 0) this.bounceP = Math.max(0, this.bounceP - dt * 2.2);
+          const scP = 1 + Math.sin(this.bounceP * Math.PI) * 0.08;
+          this.playerGroup.scale.set(1 / Math.sqrt(scP), scP, 1 / Math.sqrt(scP));
+        }
+        if (this.rivalGroup) {
+          if (this.bounceR > 0) this.bounceR = Math.max(0, this.bounceR - dt * 2.2);
+          const scR = 1 + Math.sin(this.bounceR * Math.PI) * 0.08;
+          this.rivalGroup.scale.set(1 / Math.sqrt(scR), scR, 1 / Math.sqrt(scR));
+        }
+
+        // Master Mode AI crystal spin & color pulse
+        if (this.brainCrystal) {
+          const showBrain = (state.selectedMode === "master" && state.phase !== "menu");
+          this.brainCrystal.visible = showBrain;
+          if (showBrain && state.aiBrain) {
+            const conf = state.aiBrain.readConfidence;
+            this.brainCrystal.rotation.y += dt * (1.2 + conf * 3.2);
+            this.brainCrystal.position.y = 5.25 + Math.sin(tSec * 3.2) * 0.18;
+            // Shift cool cyan -> fiery magenta as AI reads you better
+            this.brainMat.color.setHSL(0.56 - conf * 0.50, 0.85, 0.62);
+            this.brainMat.emissive.setHSL(0.68 - conf * 0.58, 0.82, 0.42);
+          }
+        }
+
+        // Voxel customer hops!
+        this.customers.forEach((c) => {
+          c.phase += dt * (c.rushTimer > 0 ? 14 : 7.5);
+          if (c.rushTimer > 0) {
+            c.rushTimer = Math.max(0, c.rushTimer - dt);
+            const dx = c.targetX - c.mesh.position.x;
+            const dz = c.targetZ - c.mesh.position.z;
+            const distT = Math.hypot(dx, dz);
+            if (distT > 0.1) {
+              c.mesh.position.x += (dx / distT) * Math.min(distT, c.speed * dt);
+              c.mesh.position.z += (dz / distT) * Math.min(distT, c.speed * dt);
+              c.mesh.rotation.y = Math.atan2(dx, dz);
+            }
+          } else {
+            c.mesh.position.z += c.patrolDir * 1.15 * dt;
+            if (c.mesh.position.z > 4.6) c.patrolDir = -1;
+            if (c.mesh.position.z < -4.6) c.patrolDir = 1;
+            c.mesh.position.x += (c.patrolX - c.mesh.position.x) * Math.min(1, dt * 1.5);
+            c.mesh.rotation.y = c.patrolDir > 0 ? 0 : Math.PI;
+          }
+          c.mesh.position.y = 0.14 + Math.abs(Math.sin(c.phase)) * (c.rushTimer > 0 ? 0.24 : 0.12);
+        });
+
+        // Particle burst physics
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= dt;
+          p.vy -= 9.2 * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += dt * 6;
+          p.mesh.rotation.y += dt * 5;
+          const sc = Math.max(0.01, p.life);
+          p.mesh.scale.set(sc, sc, sc);
+          if (p.life <= 0) {
+            this.scene.remove(p.mesh);
+            p.mesh.geometry.dispose();
+            p.mesh.material.dispose();
+            this.particles.splice(i, 1);
+          }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      } else {
+        this.renderFallback2D(tSec, dt);
+      }
+      this.updateLabels();
+    },
+
+    renderFallback2D(tSec, dt) {
+      const ctx = this.fallbackCtx;
+      if (!ctx) return;
+      const wrap = document.getElementById("scene-wrap");
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      const isNight = state.selectedShop === "ramen";
+      ctx.fillStyle = isNight ? "#1a223b" : "#9bd8ff";
+      ctx.fillRect(0, 0, w, h);
+
+      // Ground
+      ctx.fillStyle = isNight ? "#2a3548" : "#80d959";
+      ctx.fillRect(0, h * 0.45, w, h * 0.55);
+
+      // Road stripe
+      ctx.fillStyle = "#4b5563";
+      ctx.fillRect(w * 0.39, h * 0.45, w * 0.22, h * 0.55);
+      ctx.fillStyle = "#f8fafc";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(w * 0.41 + i * (w * 0.05), h * 0.62, w * 0.032, h * 0.07);
+      }
+
+      // Draw Player & Rival chunky isometric shops
+      const shopCols = {
+        boba: ["#f472b6", "#38bdf8"],
+        chicken: ["#ef4444", "#8b5cf6"],
+        coffee: ["#16a34a", "#d97706"],
+        ramen: ["#b91c1c", "#0f766e"]
+      }[state.selectedShop] || ["#f472b6", "#38bdf8"];
+
+      const drawShop = (cx, cy, color, label) => {
+        ctx.fillStyle = isNight ? "#3f3232" : "#fff7ed";
+        ctx.fillRect(cx - 46, cy - 36, 92, 68);
+        ctx.fillStyle = color;
+        ctx.fillRect(cx - 52, cy - 46, 104, 18);
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(cx - 26, cy - 12, 52, 24);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(label, cx, cy - 33);
+      };
+
+      drawShop(w * 0.24, h * 0.58, shopCols[0], SHOP_ICONS[state.selectedShop] + " " + t("you"));
+      drawShop(w * 0.76, h * 0.58, shopCols[1], SHOP_ICONS[state.selectedShop] + " " + t("rival"));
+
+      // Animated customers (route toward winning shop after decisions!)
+      this.customers.forEach((c) => {
+        c.phase += dt * (c.rushTimer > 0 ? 12 : 6.5);
+        if (c.rushTimer > 0) {
+          c.rushTimer = Math.max(0, c.rushTimer - dt);
+          const goalX = (c.targetX < 0) ? -1.85 : 1.85;
+          c.x += (goalX - c.x) * Math.min(1, dt * 2.5);
+        } else {
+          c.x *= (1 - Math.min(0.6, dt * 0.8));
+        }
+        const px = w * 0.5 + c.x * (w * 0.11);
+        const py = h * 0.64 + Math.sin(tSec * 1.4 + c.phase) * 24 - Math.abs(Math.sin(c.phase)) * (c.rushTimer > 0 ? 9 : 5);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(px - 6, py - 12, 12, 14);
+        ctx.fillStyle = "#fde6c4";
+        ctx.fillRect(px - 5, py - 21, 10, 9);
+      });
+    }
+  };
+
+  /* ==================== UI RENDERING ==================== */
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 2900);
+  }
+
+  function applyThemeAndDevice() {
+    document.body.classList.remove("mode-mobile", "mode-pc", "theme-ramen");
+    document.body.classList.add(state.device === "mobile" ? "mode-mobile" : "mode-pc");
+    if (state.selectedShop === "ramen") document.body.classList.add("theme-ramen");
+    document.getElementById("btn-device-toggle").textContent = state.device === "mobile" ? "📱" : "💻";
+    if (Stage.is3D) Stage.applyDevicePerf();
+    else Stage.resize();
+    requestAnimationFrame(() => Stage.resize());
+  }
+
+  function buildLanguageControls() {
+    const row = document.getElementById("start-lang-row");
+    row.innerHTML = "";
+    LANG_ORDER.forEach((code) => {
+      const btn = document.createElement("button");
+      btn.className = "lang-pill" + (state.lang === code ? " active" : "");
+      btn.textContent = I18N[code].langName;
+      btn.addEventListener("click", () => {
+        AudioFX.click();
+        state.lang = code;
+        saveProgress();
+        renderAllText();
+      });
+      row.appendChild(btn);
+    });
+
+    const sel = document.getElementById("hud-lang");
+    sel.innerHTML = "";
+    LANG_ORDER.forEach((code) => {
+      const opt = document.createElement("option");
+      opt.value = code;
+      opt.textContent = I18N[code].langName;
+      if (code === state.lang) opt.selected = true;
+      sel.appendChild(opt);
+    });
+  }
+
+  function renderStartScreen() {
+    document.getElementById("start-title").textContent = t("title");
+    document.getElementById("start-subtitle").textContent = t("subtitle");
+    document.getElementById("start-tagline").textContent = t("tagline");
+    document.getElementById("start-lv").textContent = t("levelBadge", { lv: state.level });
+    if (state.level >= 4) {
+      document.getElementById("start-xp").textContent = t("xpMax", { xp: state.xp });
+    } else {
+      document.getElementById("start-xp").textContent = t("xpProgress", { xp: state.xp, next: LEVEL_XP[state.level] });
+    }
+
+    document.getElementById("lbl-device").textContent = t("deviceLabel");
+    document.getElementById("lbl-dev-mobile").textContent = t("deviceMobile");
+    document.getElementById("lbl-dev-mobile-hint").textContent = t("deviceMobileHint");
+    document.getElementById("lbl-dev-pc").textContent = t("devicePC");
+    document.getElementById("lbl-dev-pc-hint").textContent = t("devicePCHint");
+    document.getElementById("dev-mobile").classList.toggle("active", state.device === "mobile");
+    document.getElementById("dev-pc").classList.toggle("active", state.device === "pc");
+
+    document.getElementById("lbl-shop").textContent = t("shopLabel");
+    const shopGrid = document.getElementById("start-shop-grid");
+    shopGrid.innerHTML = "";
+    SHOP_ORDER.forEach((sid) => {
+      const reqLv = SHOP_UNLOCK_LV[sid];
+      const unlocked = state.level >= reqLv;
+      const info = t("shops")[sid];
+      const card = document.createElement("button");
+      card.className = "choice-card" + (state.selectedShop === sid ? " active" : "") + (unlocked ? "" : " locked");
+      card.innerHTML =
+        (unlocked ? "" : `<span class="lock-badge">🔒 ${t("unlockAt", { lv: reqLv })}</span>`) +
+        `<div class="choice-title">${SHOP_ICONS[sid]} <span>${info.name}</span></div>` +
+        `<span class="tag-pill">${info.tag}</span>` +
+        `<div class="choice-sub">${info.desc}</div>`;
+      card.addEventListener("click", () => {
+        AudioFX.click();
+        if (!unlocked) {
+          const need = Math.max(0, LEVEL_XP[reqLv - 1] - state.xp);
+          showToast(t("unlockShopHint", { need, shop: info.name }));
+          return;
+        }
+        state.selectedShop = sid;
+        applyThemeAndDevice();
+        Stage.buildShops(sid, Math.max(0, state.level - 1));
+        renderStartScreen();
+      });
+      shopGrid.appendChild(card);
+    });
+
+    document.getElementById("lbl-rival").textContent = t("rivalLabel");
+    document.getElementById("lbl-mode-std").textContent = t("modeStandard");
+    document.getElementById("lbl-mode-master").textContent = t("modeMaster");
+    const masterUnlocked = state.level >= 4;
+    document.getElementById("tab-standard").classList.toggle("active", state.selectedMode === "standard");
+    document.getElementById("tab-master").classList.toggle("active", state.selectedMode === "master");
+    document.getElementById("tab-master").classList.toggle("locked", !masterUnlocked);
+    const mLock = document.getElementById("master-lock-badge");
+    mLock.classList.toggle("hidden", masterUnlocked);
+    mLock.textContent = "🔒 " + t("unlockAt", { lv: 4 });
+
+    const rivalGrid = document.getElementById("start-rival-grid");
+    const weeksWrap = document.getElementById("master-weeks-wrap");
+    if (state.selectedMode === "standard") {
+      rivalGrid.classList.remove("hidden");
+      weeksWrap.classList.add("hidden");
+      rivalGrid.innerHTML = "";
+      RIVAL_ORDER.forEach((rid) => {
+        const info = t("rivals")[rid];
+        const b = document.createElement("button");
+        b.className = "choice-card" + (state.selectedRival === rid ? " active" : "");
+        b.innerHTML =
+          `<div class="choice-title">${RIVAL_ICONS[rid]} <span>${info.name}</span></div>` +
+          `<div class="choice-sub">${info.desc}</div>`;
+        b.addEventListener("click", () => {
+          AudioFX.click();
+          state.selectedRival = rid;
+          renderStartScreen();
+        });
+        rivalGrid.appendChild(b);
+      });
+    } else {
+      rivalGrid.classList.add("hidden");
+      weeksWrap.classList.remove("hidden");
+      document.getElementById("lbl-weeks").textContent = t("weeksLabel") + " — " + t("rivals").adaptive.desc;
+      const wr = document.getElementById("weeks-row");
+      wr.innerHTML = "";
+      [1, 2, 3, 4].forEach((wk) => {
+        const b = document.createElement("button");
+        b.className = "choice-card center" + (state.selectedWeeks === wk ? " active" : "");
+        const uLbl = wk === 1 ? t("weekUnit", { n: wk }) : t("weeksUnit", { n: wk });
+        b.innerHTML = `<div class="choice-title">${uLbl}</div><div class="choice-sub">${t("daysCount", { d: wk * 7 })}</div>`;
+        b.addEventListener("click", () => {
+          AudioFX.click();
+          state.selectedWeeks = wk;
+          renderStartScreen();
+        });
+        wr.appendChild(b);
+      });
+    }
+
+    document.getElementById("btn-start").textContent = t("startBtn");
+    document.getElementById("txt-guide-start").textContent = t("guideBtn");
+    document.getElementById("ico-sound-start").textContent = state.muted ? "🔇" : "🔊";
+    document.getElementById("txt-sound-start").textContent = t(state.muted ? "soundOff" : "soundOn");
+    document.getElementById("txt-reset-start").textContent = t("resetBtn");
+  }
+
+  function renderGameHUD() {
+    if (!state.matrix || !state.analysis) return;
+
+    // Top bar
+    const wkNow = Math.floor((state.day - 1) / 7) + 1;
+    const wkTotal = Math.ceil(state.totalDays / 7);
+    document.getElementById("hud-day").textContent =
+      state.selectedMode === "master"
+        ? (t("weekLabel", { w: wkNow, total: wkTotal }) + " • " + t("dayLabel", { d: state.day, total: state.totalDays }))
+        : t("dayLabel", { d: state.day, total: state.totalDays });
+
+    const sInfo = t("shops")[state.selectedShop];
+    document.getElementById("hud-shop-pill").textContent = SHOP_ICONS[state.selectedShop] + " " + sInfo.name;
+    document.getElementById("btn-sound-hud").textContent = state.muted ? "🔇" : "🔊";
+
+    // Level & XP
+    document.getElementById("hud-level-badge").textContent = t("levelBadge", { lv: state.level });
+    if (state.level >= 4) {
+      document.getElementById("hud-xp-text").textContent = t("xpMax", { xp: state.xp });
+      document.getElementById("hud-xp-fill").style.width = "100%";
+    } else {
+      const floor = LEVEL_XP[state.level - 1];
+      const ceil = LEVEL_XP[state.level];
+      const pct = Math.max(0, Math.min(100, ((state.xp - floor) / (ceil - floor)) * 100));
+      document.getElementById("hud-xp-text").textContent = t("xpProgress", { xp: state.xp, next: ceil });
+      document.getElementById("hud-xp-fill").style.width = pct + "%";
+    }
+
+    // Profit Race
+    document.getElementById("lbl-profit-race").textContent = t("profitRace");
+    const rKey = state.selectedMode === "master" ? "adaptive" : state.selectedRival;
+    document.getElementById("hud-rival-name").textContent = RIVAL_ICONS[rKey] + " " + t("rivals")[rKey].name;
+    document.getElementById("lbl-pbox-you").textContent = t("you");
+    document.getElementById("lbl-pbox-rival").textContent = t("rival");
+    document.getElementById("hud-p-total").textContent = fmtMoney(state.playerTotal);
+    document.getElementById("hud-r-total").textContent = fmtMoney(state.rivalTotal);
+
+    const posP = Math.max(0, state.playerTotal) + 1;
+    const posR = Math.max(0, state.rivalTotal) + 1;
+    const shareP = (posP / (posP + posR)) * 100;
+    document.getElementById("race-you").style.width = shareP + "%";
+    document.getElementById("race-rival").style.width = (100 - shareP) + "%";
+
+    const diff = state.playerTotal - state.rivalTotal;
+    document.getElementById("hud-lead-text").textContent =
+      diff > 0 ? t("leading", { diff }) : diff < 0 ? t("trailing", { diff: Math.abs(diff) }) : t("tied");
+
+    // Mechanics: Ramen Event / Coffee Loyalty / Master Adaptive Read
+    const evBox = document.getElementById("event-banner");
+    if (state.selectedShop === "ramen") {
+      const ev = t("events")[state.eventId];
+      evBox.classList.remove("hidden");
+      evBox.textContent = `${EVENT_ICONS[state.eventId]} ${t("eventLabel")}: ${ev.name} — ${ev.desc}`;
+    } else {
+      evBox.classList.add("hidden");
+    }
+
+    const loyBox = document.getElementById("loyalty-box");
+    if (state.selectedShop === "coffee") {
+      const pb = loyaltyBonus(state.pLoyalty);
+      const rb = loyaltyBonus(state.rLoyalty);
+      loyBox.classList.remove("hidden");
+      document.getElementById("lbl-loyalty").textContent = "❤️ " + t("loyaltyLabel");
+      document.getElementById("loyalty-text").textContent = `${state.pLoyalty}/30 (${t("loyaltyBonus", { b: pb })})`;
+      document.getElementById("loyalty-fill").style.width = Math.round((state.pLoyalty / 30) * 100) + "%";
+      document.getElementById("rival-loyalty-text").textContent = `${t("rivalLoyaltyBonus", { b: rb })} (${state.rLoyalty}/30)`;
+    } else {
+      loyBox.classList.add("hidden");
+    }
+
+    const adBox = document.getElementById("adapt-box");
+    if (state.selectedMode === "master" && state.aiBrain) {
+      const pct = Math.round(state.aiBrain.readConfidence * 100);
+      adBox.classList.remove("hidden");
+      document.getElementById("lbl-adapt").textContent = "🧠 " + t("adaptLabel");
+      document.getElementById("adapt-pct").textContent = pct + "%";
+      document.getElementById("adapt-fill").style.width = pct + "%";
+      document.getElementById("lbl-adapt-hint").textContent = t("adaptHint");
+    } else {
+      adBox.classList.add("hidden");
+    }
+
+    // History dots
+    document.getElementById("lbl-history").textContent = t("historyLabel");
+    document.getElementById("hist-leg-c").textContent = t("holdPrice");
+    document.getElementById("hist-leg-d").textContent = t("slashPrice");
+    const hGrid = document.getElementById("history-grid");
+    hGrid.innerHTML = "";
+    state.history.slice(-28).forEach((h) => {
+      const d = document.createElement("div");
+      d.className = "hist-pair";
+      d.innerHTML =
+        `<span class="hist-day-num">${h.day}</span>` +
+        `<span class="hist-dot ${h.p === 0 ? "c" : "d"}" title="${t("you")}: ${h.p === 0 ? t("holdPrice") : t("slashPrice")}"></span>` +
+        `<span class="hist-dot ${h.r === 0 ? "c" : "d"}" title="${t("rival")}: ${h.r === 0 ? t("holdPrice") : t("slashPrice")}"></span>`;
+      hGrid.appendChild(d);
+    });
+
+    // Payoff Matrix
+    document.getElementById("lbl-matrix-title").textContent = t("matrixTitle");
+    document.getElementById("lbl-matrix-sub").textContent = t("matrixSub");
+    document.getElementById("ne-legend-pill").textContent = t("neBadge");
+    document.getElementById("leg-you").textContent = t("you");
+    document.getElementById("leg-rival").textContent = t("rival");
+    document.getElementById("leg-ne-tip").textContent = "★ " + t("neBadge") + " = NE";
+    document.getElementById("m-corner").textContent = t("you") + " \\ " + t("rival");
+
+    const { nash, pDom, rDom } = state.analysis;
+    document.getElementById("m-col-0").innerHTML = t("holdPrice") + (rDom === 0 ? `<span class="mini-badge dom" title="${t("domTip")}">${t("domBadge")}</span>` : "");
+    document.getElementById("m-col-1").innerHTML = t("slashPrice") + (rDom === 1 ? `<span class="mini-badge dom" title="${t("domTip")}">${t("domBadge")}</span>` : "");
+    document.getElementById("m-row-0").innerHTML = t("holdPrice") + (pDom === 0 ? `<span class="mini-badge dom" title="${t("domTip")}">${t("domBadge")}</span>` : "");
+    document.getElementById("m-row-1").innerHTML = t("slashPrice") + (pDom === 1 ? `<span class="mini-badge dom" title="${t("domTip")}">${t("domBadge")}</span>` : "");
+
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 2; c++) {
+        const cell = document.getElementById(`cell-${r}-${c}`);
+        const isNE = nash.some((x) => x[0] === r && x[1] === c);
+        const isActive = state.lastOutcome && state.phase === "resolved" && state.lastOutcome.pMove === r && state.lastOutcome.rMove === c;
+        cell.className = "m-cell" + (isNE ? " is-ne" : "") + (isActive ? " is-active" : "");
+        cell.innerHTML =
+          (isNE ? `<span class="ne-corner" title="${t("neTip")}">${t("neBadge")}</span>` : "") +
+          `<div class="m-payoff"><span class="m-p">${fmtSigned(state.matrix.p[r][c])}</span><span class="m-sep">/</span><span class="m-r">${fmtSigned(state.matrix.r[r][c])}</span></div>`;
+      }
+    }
+
+    // Commentary
+    const cmMain = document.getElementById("commentary-main");
+    const cmNote = document.getElementById("commentary-note");
+    if (state.activeTooltip) {
+      cmMain.textContent = state.activeTooltip.main;
+      cmNote.textContent = state.activeTooltip.note;
+    } else if (state.phase === "resolved" && state.lastOutcome) {
+      const o = state.lastOutcome;
+      const key = (o.pMove === 0 && o.rMove === 0) ? "outcomeCC"
+                : (o.pMove === 0 && o.rMove === 1) ? "outcomeCD"
+                : (o.pMove === 1 && o.rMove === 0) ? "outcomeDC" : "outcomeDD";
+      cmMain.textContent = t(key, { p: fmtSigned(o.pGain), r: fmtSigned(o.rGain) });
+      cmNote.textContent = o.note;
+    } else {
+      cmMain.textContent = t("choosingPrompt");
+      cmNote.textContent = (state.analysis.nash.length === 2)
+        ? t("stagNote")
+        : (state.selectedShop === "coffee" && state.pLoyalty >= 30)
+          ? t("loyaltyShiftedNote")
+          : "";
+    }
+
+    // Action buttons
+    document.getElementById("txt-hold-main").textContent = "🤝 " + t("holdPrice");
+    document.getElementById("txt-hold-sub").textContent = t("holdSub");
+    document.getElementById("txt-slash-main").textContent = "⚔️ " + t("slashPrice");
+    document.getElementById("txt-slash-sub").textContent = t("slashSub");
+    document.getElementById("txt-key-hint").textContent = t("keyHintPC");
+
+    const showChoose = (state.phase === "choosing");
+    const showNext = (state.phase === "resolved");
+    document.getElementById("choose-btns").classList.toggle("hidden", !showChoose);
+    document.getElementById("next-btns").classList.toggle("hidden", !showNext);
+    document.getElementById("btn-next").textContent =
+      (state.day >= state.totalDays) ? (t("seeResults") + " 🏆") : (t("nextDay") + " →");
+  }
+
+  function renderAllText() {
+    buildLanguageControls();
+    renderStartScreen();
+    if (state.phase !== "menu") renderGameHUD();
+    const offChip = document.getElementById("offline-chip");
+    if (!Stage.is3D) offChip.textContent = t("offlineNote");
+    if (!document.getElementById("guide-modal").classList.contains("hidden")) renderGuide();
+    if (!document.getElementById("results-modal").classList.contains("hidden")) renderResultsContent();
+    if (!document.getElementById("week-modal").classList.contains("hidden")) {
+      const doneWeek = Math.floor(state.day / 7);
+      document.getElementById("wk-title").textContent = t("weekCheckpointTitle", { w: doneWeek });
+      document.getElementById("wk-summary").textContent = t("weekProfitSummary", { p: fmtMoney(state.weekPlayerTotal), r: fmtMoney(state.weekRivalTotal) });
+      document.getElementById("wk-total").textContent = t("totalSoFar", { p: fmtMoney(state.playerTotal), r: fmtMoney(state.rivalTotal) });
+      const insKey = state.aiBrain ? state.aiBrain.getInsightKey(state.history) : "insightMixed";
+      document.getElementById("wk-adapt").textContent = "🧠 " + t("readInsightLabel") + " " + t(insKey);
+      document.getElementById("btn-next-week").textContent = t("nextWeekBtn", { w: doneWeek + 1 });
+    }
+  }
+
+  function renderGuide() {
+    document.getElementById("guide-title").textContent = t("guideTitle");
+    document.getElementById("btn-guide-close").textContent = t("close");
+    const list = document.getElementById("guide-list");
+    list.innerHTML = "";
+    t("guideCards").forEach((c) => {
+      const div = document.createElement("div");
+      div.className = "guide-item";
+      div.innerHTML = `<h4>${c.t}</h4><p>${c.b}</p>`;
+      list.appendChild(div);
+    });
+  }
+
+  /* ==================== GAME FLOW ==================== */
+  function startNewMatch() {
+    AudioFX.click();
+    if (state.selectedMode === "master" && state.level < 4) {
+      showToast(t("unlockMasterHint", { next: LEVEL_XP[3] }));
+      return;
+    }
+    state.day = 1;
+    state.totalDays = state.selectedMode === "master" ? (state.selectedWeeks * 7) : 5;
+    state.playerTotal = 0;
+    state.rivalTotal = 0;
+    state.weekPlayerTotal = 0;
+    state.weekRivalTotal = 0;
+    state.pLoyalty = 0;
+    state.rLoyalty = 0;
+    state.eventId = state.selectedShop === "ramen" ? "normal" : "normal";
+    state.history = [];
+    state.lastOutcome = null;
+    state.neHits = 0;
+    state.mutualHolds = 0;
+    state.activeTooltip = null;
+    state.matchXpAwarded = false;
+    state.quizDone = {};
+    state.leveledUpMsg = "";
+    state.aiBrain = state.selectedMode === "master" ? createAdaptiveAI() : null;
+    state.phase = "choosing";
+
+    prepareDayMatrix();
+    applyThemeAndDevice();
+    Stage.buildShops(state.selectedShop, Math.max(0, state.level - 1));
+    document.getElementById("start-screen").classList.add("hidden");
+    document.getElementById("week-modal").classList.add("hidden");
+    document.getElementById("results-modal").classList.add("hidden");
+    document.getElementById("game-ui").classList.remove("hidden");
+    Stage.resize();
+    renderGameHUD();
+  }
+
+  function prepareDayMatrix() {
+    state.matrix = buildMatrix(state.selectedShop, state.pLoyalty, state.rLoyalty, state.eventId);
+    state.analysis = analyzeMatrix(state.matrix);
+  }
+
+  function handlePlayerChoice(pMove) {
+    if (state.phase !== "choosing") return;
+    state.phase = "revealing";
+    state.activeTooltip = null;
+    if (pMove === 0) AudioFX.hold(); else AudioFX.slash();
+
+    const rId = state.selectedMode === "master" ? "adaptive" : state.selectedRival;
+    const ctx = {
+      history: state.history,
+      day: state.day,
+      totalDays: state.totalDays,
+      shopId: state.selectedShop,
+      pLoyalty: state.pLoyalty,
+      rLoyalty: state.rLoyalty,
+      playerTotal: state.playerTotal,
+      rivalTotal: state.rivalTotal,
+      aiBrain: state.aiBrain
+    };
+
+    const rMove = chooseRivalMove(rId, state.matrix, ctx);
+    const pGain = state.matrix.p[pMove][rMove];
+    const rGain = state.matrix.r[pMove][rMove];
+
+    // Feed observation to Adaptive AI after its decision
+    if (state.aiBrain) {
+      state.aiBrain.observe(state.history, pMove, rMove);
+    }
+
+    const isNE = state.analysis.nash.some((x) => x[0] === pMove && x[1] === rMove);
+    if (isNE) state.neHits += 1;
+    if (pMove === 0 && rMove === 0) state.mutualHolds += 1;
+
+    state.playerTotal += pGain;
+    state.rivalTotal += rGain;
+    state.weekPlayerTotal += pGain;
+    state.weekRivalTotal += rGain;
+
+    state.history.push({ day: state.day, p: pMove, r: rMove, pGain, rGain, isNE });
+
+    if (state.selectedShop === "coffee") {
+      state.pLoyalty = updateLoyalty(state.pLoyalty, pMove);
+      state.rLoyalty = updateLoyalty(state.rLoyalty, rMove);
+    }
+
+    let note = "";
+    if (pGain < 0 || rGain < 0) note = t("lossNote");
+    else if (state.selectedShop === "coffee" && state.pLoyalty >= 30) note = t("loyaltyShiftedNote");
+    else if (state.analysis.nash.length === 2) note = t("stagNote");
+    else if (state.selectedShop === "chicken" && pMove === 1 && rMove === 1) note = t("asymmetricNote");
+    else if (isNE && state.analysis.mutualCoopBeatsMutualDefect && pMove === 1 && rMove === 1) note = t("pdTrapNote");
+    else if (isNE) note = t("neHitNote");
+    else if (state.analysis.mutualCoopBeatsMutualDefect) note = t("pdTrapNote");
+
+    state.lastOutcome = { pMove, rMove, pGain, rGain, isNE, note };
+
+    if (pGain >= state.matrix.p[1][1] && pGain >= 0) AudioFX.winRound();
+    else AudioFX.badRound();
+
+    Stage.triggerOutcomeEffects(pMove, rMove, pGain, rGain);
+
+    state.phase = "resolved";
+    renderGameHUD();
+  }
+
+  function advanceDay() {
+    if (state.phase !== "resolved") return;
+    AudioFX.click();
+
+    if (state.day >= state.totalDays) {
+      finishMatch();
+      return;
+    }
+
+    // Master Mode weekly checkpoint every 7 days
+    if (state.selectedMode === "master" && state.day % 7 === 0) {
+      const doneWeek = state.day / 7;
+      document.getElementById("wk-title").textContent = t("weekCheckpointTitle", { w: doneWeek });
+      document.getElementById("wk-summary").textContent = t("weekProfitSummary", { p: fmtMoney(state.weekPlayerTotal), r: fmtMoney(state.weekRivalTotal) });
+      document.getElementById("wk-total").textContent = t("totalSoFar", { p: fmtMoney(state.playerTotal), r: fmtMoney(state.rivalTotal) });
+      const insKey = state.aiBrain ? state.aiBrain.getInsightKey(state.history) : "insightMixed";
+      document.getElementById("wk-adapt").textContent = "🧠 " + t("readInsightLabel") + " " + t(insKey);
+      document.getElementById("btn-next-week").textContent = t("nextWeekBtn", { w: doneWeek + 1 });
+      state.phase = "weekCheckpoint";
+      document.getElementById("week-modal").classList.remove("hidden");
+      return;
+    }
+
+    goToNextDay();
+  }
+
+  function goToNextDay() {
+    state.day += 1;
+    state.lastOutcome = null;
+    state.activeTooltip = null;
+    if (state.selectedShop === "ramen") {
+      state.eventId = pickRamenEvent(state.day, state.eventId);
+    }
+    prepareDayMatrix();
+    Stage.resetSigns();
+    // Dynamically bump visual shop upgrade tier if doing great!
+    const tier = Math.min(3, Math.max(state.level - 1, Math.floor(state.playerTotal / 180)));
+    if (tier !== Stage.builtUpgradeTier) Stage.buildShops(state.selectedShop, tier);
+    state.phase = "choosing";
+    renderGameHUD();
+  }
+
+  function awardXP(amount) {
+    const oldLv = state.level;
+    state.xp += amount;
+    state.level = calcLevel(state.xp);
+    if (state.level > oldLv) {
+      AudioFX.levelUp();
+      if (state.level >= 4) {
+        state.leveledUpMsg = t("levelUpMaster");
+      } else {
+        const unlockedId = SHOP_ORDER[state.level - 1];
+        const unlockedName = unlockedId ? t("shops")[unlockedId].name : "";
+        state.leveledUpMsg = t("levelUpBanner", { lv: state.level, shop: unlockedName });
+      }
+    }
+    saveProgress();
+  }
+
+  function finishMatch() {
+    state.phase = "results";
+    if (!state.matchXpAwarded) {
+      state.matchXpAwarded = true;
+      state.gamesPlayed += 1;
+      const baseMatrix = buildMatrix(state.selectedShop, 0, 0, "normal");
+      const nashBase = baseMatrix.p[1][1] * state.totalDays;
+      const baseXp = state.selectedMode === "master" ? (50 + state.selectedWeeks * 40) : 60;
+      const effXp = state.playerTotal >= nashBase ? 40 : 0;
+      const winXp = state.playerTotal >= state.rivalTotal ? 30 : 0;
+      const coopXp = state.mutualHolds >= Math.ceil(state.totalDays * 0.5) ? 30 : 0;
+
+      state.xpBreakdown = [{ label: t("xpBase"), val: baseXp }];
+      if (effXp > 0) state.xpBreakdown.push({ label: t("xpEff"), val: effXp });
+      if (winXp > 0) state.xpBreakdown.push({ label: t("xpWin"), val: winXp });
+      if (coopXp > 0) state.xpBreakdown.push({ label: t("xpCoopBonus"), val: coopXp });
+      state.totalMatchXp = baseXp + effXp + winXp + coopXp;
+
+      const bestKey = `${state.selectedShop}_${state.selectedMode}`;
+      state.bestProfits[bestKey] = Math.max(state.bestProfits[bestKey] || -9999, state.playerTotal);
+      awardXP(state.totalMatchXp);
+      state.quizItems = pickQuizQuestions(state.selectedShop, state.selectedMode === "master", 2);
+      if (state.playerTotal >= state.rivalTotal) AudioFX.levelUp();
+    }
+
+    renderResultsContent();
+    document.getElementById("results-modal").classList.remove("hidden");
+  }
+
+  function renderResultsContent() {
+    const win = state.playerTotal > state.rivalTotal;
+    const draw = state.playerTotal === state.rivalTotal;
+    document.getElementById("res-emoji").textContent = win ? "🏆" : draw ? "🤝" : "💡";
+    document.getElementById("res-sub").textContent = state.selectedMode === "master" ? t("masterDoneTitle") : t("seasonDoneTitle");
+    document.getElementById("res-winner").textContent = win ? t("youWin") : draw ? t("drawGame") : t("rivalWins");
+    document.getElementById("res-scores").textContent = `${t("you")} ${fmtMoney(state.playerTotal)}  vs  ${t("rival")} ${fmtMoney(state.rivalTotal)}`;
+
+    const insBox = document.getElementById("res-insight-box");
+    if (state.selectedMode === "master" && state.aiBrain) {
+      insBox.classList.remove("hidden");
+      insBox.textContent = "🧠 " + t("readInsightLabel") + " " + t(state.aiBrain.getInsightKey(state.history));
+    } else {
+      insBox.classList.add("hidden");
+    }
+
+    let tkKey = "takeawayPd";
+    if (state.selectedMode === "master") tkKey = "takeawayAdaptive";
+    else if (state.selectedShop === "coffee") tkKey = "takeawayLoyalty";
+    else if (state.selectedRival === "tft") tkKey = "takeawayTft";
+    document.getElementById("res-takeaway").textContent = t(tkKey);
+
+    const pCoopPct = state.history.length ? Math.round((state.history.filter((h) => h.p === 0).length / state.history.length) * 100) : 0;
+    const rCoopPct = state.history.length ? Math.round((state.history.filter((h) => h.r === 0).length / state.history.length) * 100) : 0;
+    document.getElementById("res-stats").innerHTML =
+      `<div class="stat-tile"><div class="stat-num" style="color:var(--you);">${pCoopPct}%</div><div class="stat-lbl">${t("statCoop")}</div></div>` +
+      `<div class="stat-tile"><div class="stat-num" style="color:var(--rival);">${rCoopPct}%</div><div class="stat-lbl">${t("statRivalCoop")}</div></div>` +
+      `<div class="stat-tile"><div class="stat-num" style="color:#d97706;">${state.neHits}/${state.totalDays}</div><div class="stat-lbl">${t("statNE")}</div></div>` +
+      `<div class="stat-tile"><div class="stat-num" style="color:#16a34a;">${state.mutualHolds}/${state.totalDays}</div><div class="stat-lbl">${t("statMutual")}</div></div>`;
+
+    const xpBox = document.getElementById("res-xp-box");
+    xpBox.innerHTML = `<div style="margin-bottom:4px;">⭐ ${t("xpEarnedTitle")}: <strong>+${state.totalMatchXp} XP</strong> (${t("levelBadge", { lv: state.level })} • ${state.xp} XP)</div>` +
+      state.xpBreakdown.map((x) => `<div class="xp-line"><span>${x.label}</span><span>+${x.val} XP</span></div>`).join("");
+
+    const lvUpEl = document.getElementById("res-levelup");
+    if (state.leveledUpMsg) {
+      lvUpEl.textContent = "🎉 " + state.leveledUpMsg;
+      lvUpEl.classList.remove("hidden");
+    } else {
+      lvUpEl.classList.add("hidden");
+    }
+
+    // Strategy Check Quiz
+    document.getElementById("quiz-title").textContent = "📝 " + t("quizTitle");
+    document.getElementById("quiz-sub").textContent = t("quizSub");
+    const qList = document.getElementById("quiz-list");
+    qList.innerHTML = "";
+    state.quizItems.forEach((item, qi) => {
+      const doneState = state.quizDone[qi]; // undefined | { picked }
+      const card = document.createElement("div");
+      card.className = "quiz-card";
+      const qEl = document.createElement("div");
+      qEl.className = "quiz-q";
+      qEl.textContent = (qi + 1) + ". " + item.q;
+      card.appendChild(qEl);
+
+      item.opts.forEach((optText, oi) => {
+        const b = document.createElement("button");
+        b.className = "quiz-opt";
+        b.textContent = optText;
+        if (doneState !== undefined) {
+          b.disabled = true;
+          if (oi === item.ans) b.classList.add("correct");
+          else if (oi === doneState.picked && oi !== item.ans) b.classList.add("wrong");
+        } else {
+          b.addEventListener("click", () => {
+            if (state.quizDone[qi] !== undefined) return;
+            state.quizDone[qi] = { picked: oi };
+            if (oi === item.ans) {
+              AudioFX.quizOk();
+              state.xpBreakdown.push({ label: t("xpQuiz") + " #" + (qi + 1), val: 60 });
+              state.totalMatchXp += 60;
+              awardXP(60);
+            } else {
+              AudioFX.quizNo();
+            }
+            renderResultsContent();
+          });
+        }
+        card.appendChild(b);
+      });
+
+      if (doneState !== undefined) {
+        const fb = document.createElement("div");
+        fb.className = "quiz-fb";
+        fb.textContent = (doneState.picked === item.ans ? t("quizCorrect", { xp: 60 }) + " — " : t("quizWrong") + " ") + item.exp;
+        card.appendChild(fb);
+      }
+      qList.appendChild(card);
+    });
+
+    document.getElementById("btn-play-again").textContent =
+      state.selectedMode === "master" ? t("playAgainMaster") : t("playAgainBtn");
+    document.getElementById("btn-back-menu").textContent = t("switchShopBtn");
+  }
+
+  function openMenu() {
+    AudioFX.click();
+    state.phase = "menu";
+    document.getElementById("game-ui").classList.add("hidden");
+    document.getElementById("results-modal").classList.add("hidden");
+    document.getElementById("week-modal").classList.add("hidden");
+    document.getElementById("start-screen").classList.remove("hidden");
+    renderStartScreen();
+  }
+
+  /* ==================== EVENT BINDINGS ==================== */
+  function bindEvents() {
+    document.getElementById("dev-mobile").addEventListener("click", () => {
+      AudioFX.click();
+      state.device = "mobile";
+      saveProgress();
+      applyThemeAndDevice();
+      renderStartScreen();
+    });
+    document.getElementById("dev-pc").addEventListener("click", () => {
+      AudioFX.click();
+      state.device = "pc";
+      saveProgress();
+      applyThemeAndDevice();
+      renderStartScreen();
+    });
+
+    document.getElementById("tab-standard").addEventListener("click", () => {
+      AudioFX.click();
+      state.selectedMode = "standard";
+      renderStartScreen();
+    });
+    document.getElementById("tab-master").addEventListener("click", () => {
+      AudioFX.click();
+      if (state.level < 4) {
+        showToast(t("unlockMasterHint", { next: LEVEL_XP[3] }));
+        return;
+      }
+      state.selectedMode = "master";
+      renderStartScreen();
+    });
+
+    document.getElementById("btn-start").addEventListener("click", startNewMatch);
+    document.getElementById("btn-hold").addEventListener("click", () => handlePlayerChoice(0));
+    document.getElementById("btn-slash").addEventListener("click", () => handlePlayerChoice(1));
+    document.getElementById("btn-next").addEventListener("click", advanceDay);
+    document.getElementById("btn-next-week").addEventListener("click", () => {
+      AudioFX.click();
+      state.weekPlayerTotal = 0;
+      state.weekRivalTotal = 0;
+      document.getElementById("week-modal").classList.add("hidden");
+      goToNextDay();
+    });
+
+    document.getElementById("btn-play-again").addEventListener("click", startNewMatch);
+    document.getElementById("btn-back-menu").addEventListener("click", openMenu);
+    document.getElementById("btn-menu").addEventListener("click", openMenu);
+
+    document.getElementById("btn-device-toggle").addEventListener("click", () => {
+      AudioFX.click();
+      state.device = state.device === "mobile" ? "pc" : "mobile";
+      saveProgress();
+      applyThemeAndDevice();
+      renderGameHUD();
+    });
+
+    document.getElementById("hud-lang").addEventListener("change", (e) => {
+      AudioFX.click();
+      state.lang = e.target.value;
+      saveProgress();
+      renderAllText();
+    });
+
+    const toggleSound = () => {
+      state.muted = !state.muted;
+      saveProgress();
+      if (!state.muted) AudioFX.click();
+      renderStartScreen();
+      if (state.phase !== "menu") renderGameHUD();
+    };
+    document.getElementById("btn-sound-hud").addEventListener("click", toggleSound);
+    document.getElementById("btn-sound-start").addEventListener("click", toggleSound);
+
+    const openGuide = () => {
+      AudioFX.click();
+      renderGuide();
+      document.getElementById("guide-modal").classList.remove("hidden");
+    };
+    document.getElementById("btn-guide-hud").addEventListener("click", openGuide);
+    document.getElementById("btn-guide-start").addEventListener("click", openGuide);
+    document.getElementById("btn-guide-close").addEventListener("click", () => {
+      AudioFX.click();
+      document.getElementById("guide-modal").classList.add("hidden");
+    });
+
+    document.getElementById("btn-reset-xp").addEventListener("click", () => {
+      if (window.confirm(t("resetConfirm"))) {
+        state.xp = 0;
+        state.level = 1;
+        state.gamesPlayed = 0;
+        state.bestProfits = {};
+        state.selectedShop = "boba";
+        state.selectedMode = "standard";
+        saveProgress();
+        applyThemeAndDevice();
+        Stage.buildShops("boba", 0);
+        renderStartScreen();
+        showToast(t("levelBadge", { lv: 1 }) + " • 0 XP");
+      }
+    });
+
+    // Matrix cell hover / tap tooltips
+    const cellKeys = [["cellCC", "cellCD"], ["cellDC", "cellDD"]];
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 2; c++) {
+        const el = document.getElementById(`cell-${r}-${c}`);
+        const showTip = () => {
+          if (!state.analysis || !state.matrix) return;
+          const isNE = state.analysis.nash.some((x) => x[0] === r && x[1] === c);
+          state.activeTooltip = {
+            main: t(cellKeys[r][c]),
+            note: (isNE ? "★ " + t("neTip") + " " : "") + `${t("you")}: ${fmtSigned(state.matrix.p[r][c])} | ${t("rival")}: ${fmtSigned(state.matrix.r[r][c])}`
+          };
+          renderGameHUD();
+        };
+        const clearTip = () => {
+          if (state.device === "pc") {
+            state.activeTooltip = null;
+            renderGameHUD();
+          }
+        };
+        el.addEventListener("mouseenter", showTip);
+        el.addEventListener("mouseleave", clearTip);
+        el.addEventListener("click", () => {
+          AudioFX.click();
+          showTip();
+        });
+      }
+    }
+
+    // Keyboard shortcuts (PC mode)
+    window.addEventListener("keydown", (e) => {
+      if (!document.getElementById("guide-modal").classList.contains("hidden")) {
+        if (e.key === "Escape") document.getElementById("guide-modal").classList.add("hidden");
+        return;
+      }
+      if (state.phase === "choosing") {
+        if (e.key === "1") { e.preventDefault(); handlePlayerChoice(0); }
+        else if (e.key === "2") { e.preventDefault(); handlePlayerChoice(1); }
+      } else if (state.phase === "resolved") {
+        if (e.key === " " || e.key === "Enter") { e.preventDefault(); advanceDay(); }
+      }
+    });
+
+    window.addEventListener("resize", () => Stage.resize());
+  }
+
+  /* ==================== BOOT ==================== */
+  function boot() {
+    if (SHOP_UNLOCK_LV[state.selectedShop] > state.level) state.selectedShop = "boba";
+    if (state.selectedMode === "master" && state.level < 4) state.selectedMode = "standard";
+    applyThemeAndDevice();
+    buildLanguageControls();
+    bindEvents();
+    Stage.init();
+    renderStartScreen();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
